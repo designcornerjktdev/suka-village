@@ -32,10 +32,10 @@ Kontrak yang mengikat: `lib/booking/types.ts` (model data), docs/BOOKING.md
   App)** tanpa menulis ulang.
 
 **Non-goals (untuk sekarang)**
-- Sinkronisasi dengan booking engine **BookandLink** (yang sudah terhubung ke
-  OTA). Ini direncanakan sebagai **tahap berikutnya**, dan caranya masih
-  ditanyakan ke pihak Suka Village. Saat launch, tanggal yang terjual di
-  platform lain ditutup manual di Kalender (docs/BOOKING.md §8). Lihat §14.
+- Sinkronisasi dengan booking engine **BookandLink** atau channel manager
+  lain. Website berdiri sendiri (keputusan 27 November 2026), dan BookandLink
+  rencananya akan dihentikan. Kalau ada tanggal yang terjual di luar website,
+  tanggal itu ditutup manual di Kalender (docs/BOOKING.md §8). Lihat §14.
 - WhatsApp otomatis (dibatalkan owner).
 - Refund otomatis. Refund dilakukan manual di dashboard DOKU.
 - Peran admin (owner atau staf).
@@ -238,21 +238,23 @@ memakai tabel sederhana di DB (per IP per menit), supaya tidak butuh Redis.
 1. Paket Hostinger yang dipakai sekarang. Ini menentukan target deploy dan
    apakah harus pindah ke MySQL.
 2. Refund untuk booking yang ditolak: manual saja (asumsi desain ini)?
-3. BookandLink: API apa yang tersedia (webhook, API untuk dicek berkala, atau
-   iCal), dan apakah harga juga ikut disinkronkan. Lihat §14.
+3. ~~BookandLink~~: selesai, website tidak disambungkan (§14).
 
-## 14. Tahap berikutnya: BookandLink
+## 14. BookandLink: tidak disambungkan
 
-Suka Village memakai BookandLink sebagai booking engine yang terhubung ke OTA.
-Website nanti tersambung ke sana supaya ketersediaan otomatis. Belum
-dikerjakan sekarang, tapi desain ini menyiapkan tempatnya:
+**Keputusan 27 November 2026:** website berdiri sendiri dan tidak tersambung
+ke BookandLink. Suka Village rencananya akan menghentikan BookandLink, jadi
+website (booking, pembayaran DOKU, Kalender admin) menjadi sumber utama
+ketersediaan. Rencana sinkronisasi dua arah yang dulu ditulis di sini batal.
 
-- **BookandLink → website.** Malam yang terjual di OTA ditulis ke
-  `booking_nights` sebagai blok bersumber `bookandlink`, dengan id eksternal
-  untuk update atau hapus. Penjaga double booking tetap satu index.
-- **Website → BookandLink.** Booking website dikirim ke engine lewat satu
-  titik, `lib/server/channel.ts` (saat launch berupa no-op), yang dipanggil
-  setelah transisi status. Kapan dikirim (saat `pending` atau setelah `paid`)
-  diputuskan saat API-nya jelas.
-- Sinkronisasi yang gagal dicatat dan dicoba ulang lewat cron, supaya tidak
-  memblok booking tamu.
+Sisa di kode, tidak aktif dan aman dibiarkan:
+
+- `lib/server/channel.ts`: titik sambung tanpa adapter (no-op); tidak ada
+  yang memasangnya. Bisa dihapus bersama `tests/server/channel.test.ts` dan
+  panggilannya di `bookings.ts`/`jobs.ts` kalau ingin merapikan.
+- Kolom `source` di `blocks` (`manual | bookandlink`): hanya `manual` yang
+  dipakai.
+
+Kalau kelak kamar dijual lagi di platform lain, tanggalnya ditutup manual di
+Kalender (docs/BOOKING.md §8), atau channel manager baru disambungkan lewat
+titik yang sama.

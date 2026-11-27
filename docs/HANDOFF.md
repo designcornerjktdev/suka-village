@@ -181,9 +181,11 @@ Cek sebelum deploy: `npx tsc --noEmit`, `npx eslint app components lib content`,
   Gathering, lisensi web Helvetica (kalau ingin sama di semua perangkat),
   domain asli.
 - **Ke produksi, oleh developer** (BOOKING.md): database, payment gateway,
-  pengiriman email, login admin sungguhan, integrasi channel manager/OTA lewat
-  API (tim SV sedang memintanya); lalu isi `SITE_URL` dan daftarkan ke Google
-  Search Console. Reza adalah product designer; bagian ini bukan
+  pengiriman email, login admin sungguhan; lalu isi `SITE_URL` dan daftarkan
+  ke Google Search Console. Website berdiri sendiri: tidak tersambung ke
+  BookandLink atau channel manager/OTA lain, dan BookandLink rencananya akan
+  dihentikan (keputusan 27 November 2026). Ketersediaan dikelola di Kalender
+  admin. Reza adalah product designer; bagian ini bukan
   pekerjaannya.
 - **Dari owner, MoM 26 Okt:** tarif pajak (kalau ingin ditampilkan terpisah),
   foto dan deskripsi Padel Court dan Equestrian House saat sudah buka.

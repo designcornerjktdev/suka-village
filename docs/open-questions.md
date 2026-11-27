@@ -61,8 +61,9 @@ Diperbarui: 19 November 2026.
     dibayar setelah kedaluwarsa ditandai "perlu refund". Refund dilakukan
     manual di dashboard DOKU. Siapa yang mengerjakan, dan berapa lama
     janjinya ke tamu? Isi juga kebijakan pembatalan di Pengaturan.
-11. **BookandLink.** Bentuk API-nya (webhook, polling, atau iCal), dan apakah
-    harga ikut disinkronkan. Titik sambungnya sudah disiapkan (desain §14).
+11. ~~**BookandLink.**~~ **Selesai (27 Nov 2026):** website berdiri sendiri,
+    tidak disambungkan ke BookandLink, dan BookandLink rencananya akan
+    dihentikan. Lihat desain §14.
 
 ## Ke Reza (desainer)
 
