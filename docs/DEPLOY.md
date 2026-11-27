@@ -150,15 +150,21 @@ juga mengakhiri hold yang lewat waktu.
 Di dashboard DOKU produksi:
 
 1. Unggah Merchant Public Key (§2) dan salin DOKU Public Key.
-2. **Notification URL** (VA, QRIS, e-wallet, kartu):
+2. **Token URL**, sekali untuk seluruh akun: Settings → API Keys →
+   Pengaturan SNAP → Token URL, lalu Simpan:
+   `https://sukavillage.com/authorization/v1/access-token/b2b`
+   Tanpa ini DOKU **tidak mengirim notifikasi SNAP sama sekali** (riwayat
+   HTTP Notification kosong, tanpa error; dikonfirmasi support DOKU, 27 Nov
+   2026). Pastikan path itu tidak diblokir.
+3. **Notification URL**, sama untuk semua metode:
    `https://sukavillage.com/api/webhooks/doku`
    (sub-path yang ditambahkan DOKU juga diterima). URL ini diisi **per
    metode**: tombol Configure di tiap baris bank/metode punya kolom Payment
-   Notification URL sendiri. Dengan `DOKU_VA_CHECKOUT=1`, isi di baris
-   **Non-SNAP** keempat bank VA (dan Credit Card). Jangan salin dari address
-   bar situs: `/id/api/...` ditolak 404.
-3. DOKU meminta token ke `https://sukavillage.com/authorization/v1/access-token/b2b`
-   sebelum mengirim notifikasi SNAP. Pastikan path itu tidak diblokir.
+   Notification URL sendiri. Isi di baris yang sesuai setelan `.env`:
+   - SNAP (setelan `DOKU_*_CHECKOUT` kosong): VA BCA, BNI, BRI, Mandiri,
+     DANA, ShopeePay, QRIS.
+   - Non-SNAP: Credit Card, dan metode yang `DOKU_*_CHECKOUT="1"`.
+   Jangan salin dari address bar situs: `/id/api/...` ditolak 404.
 4. Aktifkan hanya metode yang dipakai. Metode yang mati di Admin → Pengaturan
    juga harus mati di DOKU. **OVO dan GoPay tidak dipakai** (lihat
    open-questions #1, #2).

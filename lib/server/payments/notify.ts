@@ -6,6 +6,7 @@ import { dokuConfig } from "./doku/config";
 import { signNonSnap } from "./doku/nonsnap";
 import { issueNotificationToken, sameSignature, verifyAsymmetric, verifyNotificationToken } from "./doku/snap";
 import { runTx } from "../tx";
+import { later } from "../later";
 
 /**
  * DOKU → us. SNAP notifications come in two steps, as in DOKU's own library:
@@ -194,7 +195,8 @@ async function settle(trxId: string | undefined, amount: string | undefined, eve
   }
   console.info(`[payments] ${code} settle: ${r.ok ? "marked paid" : `not changed (${r.error})`}`);
   if (r.ok) {
-    await sendTemplates(code, r.templates);
+    /* After the answer: DOKU waits about five seconds, SMTP can take longer. */
+    await later(() => sendTemplates(code, r.templates));
   } else if (r.error === "state") {
     /* Money arrived for a booking that is no longer a stay (expired, cancelled). */
     const b = await db.booking.findUniqueOrThrow({ where: { code } });

@@ -56,6 +56,9 @@ export function useBooking(code: string): Booking | null | undefined {
   const key = !hydrated ? null : admin ? `/api/admin/bookings/${c}` : token ? `/api/bookings/${c}?t=${encodeURIComponent(token)}` : null;
   const { data, isLoading } = useSWR(key, (u: string) => getJSON<Booking>(u), {
     refreshInterval: (b) => (!admin && b?.status === "pending" ? 5000 : 0),
+    /* The guest pays in another tab (DOKU, the wallet): keep asking meanwhile,
+       so the page has moved on by the time they come back. Stops once paid. */
+    refreshWhenHidden: true,
   });
   return useMemo(() => {
     if (!hydrated || (key && isLoading)) return undefined;
