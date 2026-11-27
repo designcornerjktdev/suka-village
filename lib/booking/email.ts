@@ -3,6 +3,7 @@ import type { Locale } from "@/content/i18n";
 import type { Booking, Settings, TemplateId } from "./types";
 import { fmtDate, idr } from "./format";
 import { render, variablesFor } from "./notifications";
+import { isCheckoutLink, methodInfo } from "./payments";
 
 /**
  * The email the guest receives, as HTML: the owner's words (the template
@@ -174,6 +175,10 @@ export function bookingEmail({
     row(totalLabel, idr(b.quote.total), { strong: true, note: t.tax }),
   ].join("");
 
+  /* A VA with its number here (not one opened through DOKU Checkout). */
+  const method = methodInfo(b.payment.method);
+  const vaNumber = method.group === "va" && b.payment.reference && !isCheckoutLink(b.payment.reference) ? b.payment.reference : "";
+
   const payBox =
     template === "awaiting_payment"
       ? `<tr><td class="sv-pad" style="padding:0 40px 28px;">
@@ -181,7 +186,12 @@ export function bookingEmail({
             <tr><td style="padding:20px 22px;">
               <p style="margin:0 0 10px;font:600 11px/1.4 ${FONT};letter-spacing:0.14em;text-transform:uppercase;color:${C.soft};">${esc(t.payTitle)}</p>
               <p style="margin:0;font:600 15px/1.5 ${FONT};color:${C.ink};">${esc(vars.metode)}</p>
-              ${vars.referensi ? `<p style="margin:4px 0 0;font:15px/1.5 ${FONT};color:${C.ink};">${esc(vars.referensi)}</p>` : ""}
+              ${vaNumber
+                ? /* The number alone on its line, no spaces and selectable as one
+                     piece: a long press (or double click) copies it whole. Email
+                     cannot run a copy button. */
+                  `<p style="margin:6px 0 0;font:600 24px/1.3 ${FONT};letter-spacing:0.04em;color:${C.ink};-webkit-user-select:all;user-select:all;">${esc(vaNumber)}</p>`
+                : vars.referensi ? `<p style="margin:4px 0 0;font:15px/1.5 ${FONT};color:${C.ink};">${esc(vars.referensi)}</p>` : ""}
               <p style="margin:12px 0 0;font:14px/1.5 ${FONT};color:${C.clay};">${esc(t.payBy)} <strong>${esc(vars.batas)}</strong></p>
             </td></tr>
           </table>
@@ -208,6 +218,7 @@ export function bookingEmail({
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light only">
+<meta name="format-detection" content="telephone=no">
 <title>${esc(subject)}</title>
 <style>
   @media (max-width: 620px) {

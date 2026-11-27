@@ -8,7 +8,7 @@ import { sendTemplates } from "@/lib/server/mail";
 import type { CreateInput } from "@/lib/booking/types";
 import { resetDb } from "../setup";
 
-type Sent = { from: string; to: string; subject: string; html: string; text: string };
+type Sent = { from: string; to: string; subject: string; html: string; text: string; attachments: { filename: string; contentType: string; content: string }[] };
 
 /** A real nodemailer transport that keeps messages instead of sending them. */
 function recorder() {
@@ -18,7 +18,7 @@ function recorder() {
   transport.sendMail = (async (mail: SendMailOptions) => {
     const info = await original(mail);
     const m = JSON.parse(info.message as unknown as string);
-    sent.push({ from: m.from.address ? `${m.from.name} <${m.from.address}>` : m.from, to: m.to[0].address, subject: m.subject, html: m.html, text: m.text });
+    sent.push({ from: m.from.address ? `${m.from.name} <${m.from.address}>` : m.from, to: m.to[0].address, subject: m.subject, html: m.html, text: m.text, attachments: m.attachments ?? [] });
     return info;
   }) as typeof transport.sendMail;
   return { transport, sent };
@@ -52,6 +52,19 @@ beforeEach(async () => {
 });
 
 describe("sendTemplates", () => {
+  it("attaches the paid invoice as a PDF to the confirmed email only", async () => {
+    const code = await booked();
+    await markPaidByGateway(code, "g", new Date());
+    await db.booking.update({ where: { code }, data: { status: "confirmed" } });
+    const { transport, sent } = recorder();
+    await sendTemplates(code, ["payment_received", "confirmed"], { transport });
+    expect(sent[0].attachments).toEqual([]);
+    const [pdf] = sent[1].attachments;
+    expect(pdf.filename).toBe(`Invoice-${code}.pdf`);
+    expect(pdf.contentType).toBe("application/pdf");
+    expect(Buffer.from(pdf.content, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+  });
+
   it("sends in the booking language, from the sender, and logs it", async () => {
     const code = await booked({ locale: "en" });
     await markPaidByGateway(code, "g", new Date());

@@ -4,6 +4,7 @@ import type { TemplateId } from "@/lib/booking/types";
 import { bookingEmail } from "@/lib/booking/email";
 import { issueAccessToken } from "./access";
 import { findBooking, readSettings } from "./bookings";
+import { buildInvoicePdf, invoiceFilename } from "./invoice";
 import { db } from "./db";
 
 /**
@@ -54,7 +55,12 @@ export async function sendTemplates(code: string, templates: TemplateId[], deps:
         token,
       });
       const from = settings.contact.senderEmail ? `Suka Village <${settings.contact.senderEmail}>` : process.env.MAIL_FROM;
-      await transport.sendMail({ from, to, subject: mail.subject, html: mail.html, text: mail.text });
+      /* A confirmed stay comes with its paid invoice as a PDF. */
+      const attachments =
+        template === "confirmed"
+          ? [{ filename: invoiceFilename(code), content: Buffer.from(await buildInvoicePdf(booking, booking.locale as Locale, (id) => names.get(id) ?? id)), contentType: "application/pdf" }]
+          : undefined;
+      await transport.sendMail({ from, to, subject: mail.subject, html: mail.html, text: mail.text, attachments });
       status = unsent ? "unsent" : "sent";
     } catch (e) {
       console.error(`[mail] ${template} to booking ${code} failed:`, e);
