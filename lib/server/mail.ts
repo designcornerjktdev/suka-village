@@ -1,7 +1,7 @@
 import nodemailer, { type Transporter } from "nodemailer";
 import type { Locale } from "@/content/i18n";
 import type { TemplateId } from "@/lib/booking/types";
-import { bookingEmail } from "@/lib/booking/email";
+import { adminAlertEmail, bookingEmail } from "@/lib/booking/email";
 import { fmtDate, formatPhone, idr } from "@/lib/booking/format";
 import { issueAccessToken } from "./access";
 import { findBooking, readSettings } from "./bookings";
@@ -83,7 +83,7 @@ export function setAdminAlertTransport(t: Transporter | null) {
 }
 
 /** Emails every admin. Returns how many were reached; never throws. */
-export async function sendAdminAlert(subject: string, text: string): Promise<number> {
+export async function sendAdminAlert(subject: string, text: string, html?: string): Promise<number> {
   const transport = alertTransport ?? defaultTransport();
   const admins = await db.admin.findMany({ select: { email: true } });
   const settings = await readSettings().catch(() => null);
@@ -91,7 +91,7 @@ export async function sendAdminAlert(subject: string, text: string): Promise<num
   let reached = 0;
   for (const { email } of admins) {
     try {
-      await transport.sendMail({ from, to: email, subject, text });
+      await transport.sendMail({ from, to: email, subject, text, html });
       reached++;
     } catch (e) {
       console.error(`[mail] admin alert to ${email} failed:`, e);
@@ -110,20 +110,24 @@ export async function alertNeedsConfirmation(code: string): Promise<void> {
     const names = new Map(rooms.map((r) => [r.unit, r.name]));
     const kamar = b.units.map((u) => names.get(u) ?? u).join(", ");
     const tanggal = `${fmtDate(b.checkIn, "id", "day")} sampai ${fmtDate(b.checkOut, "id", "day")}`;
-    const reached = await sendAdminAlert(
-      `Perlu dikonfirmasi: ${code} · ${kamar} · ${tanggal}`,
-      [
-        `Tamu sudah membayar pesanan ${code}. Mohon periksa kamarnya, lalu terima atau tolak.`,
-        "",
-        `Kamar: ${kamar}`,
-        `Tanggal: ${tanggal}`,
-        `Tamu: ${b.guest.name}, ${b.guests} orang`,
-        `Kontak: ${b.guest.email || "-"}, ${formatPhone(b.guest.phone)}`,
-        `Total dibayar: ${idr(b.payment.amount)}`,
-        "",
-        `Buka pesanan: ${siteOrigin()}/admin/bookings/${code}`,
-      ].join("\n"),
-    );
+    const mail = adminAlertEmail({
+      origin: siteOrigin(),
+      status: "Perlu dikonfirmasi",
+      subject: `Perlu dikonfirmasi: ${code} · ${kamar} · ${tanggal}`,
+      message: `Tamu sudah membayar pesanan ${code}. Mohon periksa kamarnya, lalu terima atau tolak.`,
+      rows: [
+        ["Kode pesanan", code],
+        ["Kamar", kamar],
+        ["Check-in", fmtDate(b.checkIn, "id", "long")],
+        ["Check-out", fmtDate(b.checkOut, "id", "long")],
+        ["Tamu", `${b.guest.name}, ${b.guests} orang`],
+        ["Email", b.guest.email || "-"],
+        ["Telepon", formatPhone(b.guest.phone)],
+        ["Total dibayar", idr(b.payment.amount)],
+      ],
+      action: { href: `${siteOrigin()}/admin/bookings/${code}`, label: "Buka pesanan" },
+    });
+    const reached = await sendAdminAlert(mail.subject, mail.text, mail.html);
     if (reached) await db.bookingEvent.create({ data: { bookingCode: code, by: "system", event: "Admin diberi tahu lewat email: perlu dikonfirmasi", at: new Date() } });
   } catch (e) {
     console.error(`[mail] needs-confirmation alert for ${code} failed:`, e);

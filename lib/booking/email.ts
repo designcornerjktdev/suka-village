@@ -276,3 +276,88 @@ export function bookingEmail({
 
   return { subject, html, text };
 }
+
+/**
+ * An email to the property's admins (not the guest): the same layout, logo,
+ * colours and button as the guest emails, in Indonesian, with a short footer.
+ */
+export function adminAlertEmail({
+  origin,
+  status,
+  tone = "forest",
+  subject,
+  message,
+  rows,
+  action,
+}: {
+  origin: string;
+  /** The small coloured line above the headline, e.g. "Perlu dikonfirmasi". */
+  status: string;
+  tone?: Tone;
+  subject: string;
+  /** Paragraphs separated by blank lines. */
+  message: string;
+  rows: [string, string][];
+  action: { href: string; label: string };
+}) {
+  const color = { forest: C.forest, clay: C.clay, soft: C.soft }[tone];
+  const last = rows.length - 1;
+  const summary = rows.map(([label, value], i) => row(label, value, { strong: i === last && label.startsWith("Total") })).join("");
+  const text = [message.trim(), "", ...rows.map(([l, v]) => `${l}: ${v}`), "", `${action.label}: ${action.href}`].join("\n");
+
+  const html = `<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="format-detection" content="telephone=no">
+<title>${esc(subject)}</title>
+<style>
+  @media (max-width: 620px) {
+    .sv-pad { padding-left: 24px !important; padding-right: 24px !important; }
+    .sv-h1 { font-size: 24px !important; }
+  }
+  a { color: ${C.forest}; }
+</style>
+</head>
+<body style="margin:0;padding:0;background:${C.cream};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(message.trim().split(/\n{2,}/)[0].slice(0, 140))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cream};">
+  <tr><td align="center" style="padding:32px 12px;">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:${C.paper};">
+
+      <tr><td class="sv-pad" style="padding:32px 40px 24px;border-bottom:1px solid ${C.rule};">
+        <img src="${esc(origin)}/brand/suka-village-logo-green-email.png" width="75" height="56" alt="Suka Village" style="display:block;border:0;">
+      </td></tr>
+
+      <tr><td class="sv-pad" style="padding:32px 40px 8px;">
+        <p style="margin:0 0 14px;font:600 11px/1.4 ${FONT};letter-spacing:0.14em;text-transform:uppercase;color:${color};">
+          <span style="display:inline-block;width:7px;height:7px;margin-right:8px;vertical-align:1px;background:${color};"></span>${esc(status)}
+        </p>
+        <h1 class="sv-h1" style="margin:0 0 24px;font:400 28px/1.2 ${FONT};letter-spacing:-0.01em;color:${C.forest};">${esc(subject).replace(/(SV-[A-Z0-9]+)/g, '<span style="white-space:nowrap;">$1</span>')}</h1>
+        ${paragraphs(message)}
+      </td></tr>
+
+      <tr><td class="sv-pad" style="padding:8px 40px 8px;">
+        <p style="margin:0 0 14px;font:600 11px/1.4 ${FONT};letter-spacing:0.14em;text-transform:uppercase;color:${C.soft};">Ringkasan pesanan</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${summary}</table>
+      </td></tr>
+
+      <tr><td class="sv-pad" style="padding:20px 40px 28px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding:0 12px 12px 0;">${button(action.href, action.label, true)}</td></tr></table>
+      </td></tr>
+
+      <tr><td class="sv-pad" style="padding:24px 40px 32px;background:${C.forest};">
+        <p style="margin:0 0 6px;font:600 14px/1.5 ${FONT};color:${C.paper};">Suka Village · Admin</p>
+        <p style="margin:0;font:12px/1.6 ${FONT};color:#c9d6cd;">Email ini dikirim otomatis ke semua akun admin. Penerimanya diatur di menu Pengguna.</p>
+      </td></tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>`;
+
+  return { subject, html, text };
+}

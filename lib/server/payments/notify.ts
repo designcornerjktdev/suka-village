@@ -1,6 +1,7 @@
 import { expireLapsed, markPaidByGateway } from "../bookings";
 import { db } from "../db";
-import { alertNeedsConfirmation, sendAdminAlert, sendTemplates } from "../mail";
+import { adminAlertEmail } from "@/lib/booking/email";
+import { alertNeedsConfirmation, sendAdminAlert, sendTemplates, siteOrigin } from "../mail";
 import { closeCharge } from "./charges";
 import { dokuConfig } from "./doku/config";
 import { signNonSnap } from "./doku/nonsnap";
@@ -213,17 +214,26 @@ async function settle(trxId: string | undefined, amount: string | undefined, eve
       /* Nothing in the admin screens shows an owed refund by itself: tell
          every admin now (once: refundOwed guards this branch). */
       const rupiah = `Rp ${payment.amount.toLocaleString("id-ID")}`;
-      const reached = await sendAdminAlert(
-        `Perlu refund: pembayaran masuk setelah pesanan ${code} berakhir`,
-        [
+      const mail = adminAlertEmail({
+        origin: siteOrigin(),
+        status: "Perlu refund",
+        tone: "clay",
+        subject: `Perlu refund: pembayaran masuk setelah pesanan ${code} berakhir`,
+        message: [
           `Pesanan ${code} sudah berakhir (${b.status}), tetapi DOKU melaporkan pembayaran ${rupiah} untuknya.`,
           "",
-          "Kamar tidak lagi ditahan untuk tamu ini. Mohon proses refund di dashboard DOKU dan hubungi tamu:",
-          `${b.guestName}, ${b.guestEmail || "-"}, ${b.guestPhone}.`,
-          "",
-          "Detail pesanan ada di Admin, menu Booking.",
+          "Kamar tidak lagi ditahan untuk tamu ini. Mohon proses refund di dashboard DOKU dan hubungi tamu.",
         ].join("\n"),
-      );
+        rows: [
+          ["Kode pesanan", code],
+          ["Tamu", b.guestName],
+          ["Email", b.guestEmail || "-"],
+          ["Telepon", b.guestPhone],
+          ["Total dikembalikan", rupiah],
+        ],
+        action: { href: `${siteOrigin()}/admin/bookings/${code}`, label: "Buka pesanan" },
+      });
+      const reached = await sendAdminAlert(mail.subject, mail.text, mail.html);
       if (reached) await db.bookingEvent.create({ data: { bookingCode: code, by: "system", event: "Admin diberi tahu lewat email: perlu refund", at: now } });
     }
   }
