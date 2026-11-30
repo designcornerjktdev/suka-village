@@ -2,6 +2,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import type { Locale } from "@/content/i18n";
 import type { TemplateId } from "@/lib/booking/types";
 import { bookingEmail } from "@/lib/booking/email";
+import { fmtDate, formatPhone, idr } from "@/lib/booking/format";
 import { issueAccessToken } from "./access";
 import { findBooking, readSettings } from "./bookings";
 import { buildInvoicePdf, invoiceFilename } from "./invoice";
@@ -97,4 +98,34 @@ export async function sendAdminAlert(subject: string, text: string): Promise<num
     }
   }
   return reached;
+}
+
+/** A guest has paid and the booking waits for an admin to accept or reject it.
+    Called once per booking (on the pending → paid change). Never throws. */
+export async function alertNeedsConfirmation(code: string): Promise<void> {
+  try {
+    const b = await findBooking(code);
+    if (!b) return;
+    const rooms = await db.room.findMany({ select: { unit: true, name: true } });
+    const names = new Map(rooms.map((r) => [r.unit, r.name]));
+    const kamar = b.units.map((u) => names.get(u) ?? u).join(", ");
+    const tanggal = `${fmtDate(b.checkIn, "id", "day")} sampai ${fmtDate(b.checkOut, "id", "day")}`;
+    const reached = await sendAdminAlert(
+      `Perlu dikonfirmasi: ${code} · ${kamar} · ${tanggal}`,
+      [
+        `Tamu sudah membayar pesanan ${code}. Mohon periksa kamarnya, lalu terima atau tolak.`,
+        "",
+        `Kamar: ${kamar}`,
+        `Tanggal: ${tanggal}`,
+        `Tamu: ${b.guest.name}, ${b.guests} orang`,
+        `Kontak: ${b.guest.email || "-"}, ${formatPhone(b.guest.phone)}`,
+        `Total dibayar: ${idr(b.payment.amount)}`,
+        "",
+        `Buka pesanan: ${siteOrigin()}/admin/bookings/${code}`,
+      ].join("\n"),
+    );
+    if (reached) await db.bookingEvent.create({ data: { bookingCode: code, by: "system", event: "Admin diberi tahu lewat email: perlu dikonfirmasi", at: new Date() } });
+  } catch (e) {
+    console.error(`[mail] needs-confirmation alert for ${code} failed:`, e);
+  }
 }

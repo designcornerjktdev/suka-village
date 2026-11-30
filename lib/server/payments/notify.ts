@@ -1,6 +1,6 @@
 import { expireLapsed, markPaidByGateway } from "../bookings";
 import { db } from "../db";
-import { sendAdminAlert, sendTemplates } from "../mail";
+import { alertNeedsConfirmation, sendAdminAlert, sendTemplates } from "../mail";
 import { closeCharge } from "./charges";
 import { dokuConfig } from "./doku/config";
 import { signNonSnap } from "./doku/nonsnap";
@@ -196,7 +196,11 @@ async function settle(trxId: string | undefined, amount: string | undefined, eve
   console.info(`[payments] ${code} settle: ${r.ok ? "marked paid" : `not changed (${r.error})`}`);
   if (r.ok) {
     /* After the answer: DOKU waits about five seconds, SMTP can take longer. */
-    await later(() => sendTemplates(code, r.templates));
+    await later(async () => {
+      await sendTemplates(code, r.templates);
+      /* First time paid (a repeated notification has no templates): tell the admins. */
+      if (r.templates.includes("payment_received")) await alertNeedsConfirmation(code);
+    });
   } else if (r.error === "state") {
     /* Money arrived for a booking that is no longer a stay (expired, cancelled). */
     const b = await db.booking.findUniqueOrThrow({ where: { code } });
