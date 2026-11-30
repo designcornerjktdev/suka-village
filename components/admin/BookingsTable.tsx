@@ -28,8 +28,8 @@ import { STATUS_GROUP, type Booking, type StatusGroup, type UnitId } from "@/lib
 type Tab = StatusGroup | "all";
 
 const TABS: { id: Tab; label: string; empty: string }[] = [
-  { id: "review", label: "Perlu dikonfirmasi", empty: "Tidak ada pesanan yang menunggu konfirmasi. Semua sudah diurus." },
   { id: "unpaid", label: "Menunggu bayar", empty: "Tidak ada pesanan yang menunggu pembayaran." },
+  { id: "review", label: "Perlu dikonfirmasi", empty: "Tidak ada pesanan yang menunggu konfirmasi. Semua sudah diurus." },
   { id: "confirmed", label: "Terkonfirmasi", empty: "Belum ada pesanan terkonfirmasi." },
   { id: "done", label: "Selesai", empty: "Belum ada tamu yang selesai menginap." },
   { id: "closed", label: "Ditolak / batal", empty: "Tidak ada pesanan yang ditolak, dibatalkan, atau kedaluwarsa." },

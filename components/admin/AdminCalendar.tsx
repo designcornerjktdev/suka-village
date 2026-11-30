@@ -39,8 +39,8 @@ const WEEK = ["M", "S", "S", "R", "K", "J", "S"];
    for payment: a dashed outline, not yet a stay. Confirmed: solid green. In
    the house now: solid blue. Done: quiet grey. Closed by hand: hatched. */
 const KINDS: { kind: string; label: string; Icon: LucideIcon }[] = [
-  { kind: "paid", label: "Perlu dikonfirmasi", Icon: BellRing },
   { kind: "pending", label: "Menunggu bayar", Icon: Hourglass },
+  { kind: "paid", label: "Perlu dikonfirmasi", Icon: BellRing },
   { kind: "confirmed", label: "Terkonfirmasi", Icon: Check },
   { kind: "checked_in", label: "Sedang menginap", Icon: KeyRound },
   { kind: "completed", label: "Selesai", Icon: CheckCheck },
