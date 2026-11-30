@@ -7,7 +7,7 @@ import { ArrowRight, Clock, Plus, Search } from "lucide-react";
 import Decision from "./Decision";
 import { Empty, PageHeader, Select, Sheet, SheetFooter, StatusPill, toast } from "./ui";
 import { dict } from "@/content/dict";
-import { useBookings, useNow, useRoomName, useRooms } from "@/lib/booking/hooks";
+import { useBookings, useBookingsLoaded, useNow, useRoomName, useRooms } from "@/lib/booking/hooks";
 import { createBooking } from "@/lib/booking/api";
 import { addDays, fmtDate, fmtDateTime, formatPhone, idr, isValidEmail, normalizePhone, todayISO } from "@/lib/booking/format";
 import { STATUS_GROUP, type Booking, type StatusGroup, type UnitId } from "@/lib/booking/types";
@@ -42,11 +42,14 @@ export default function BookingsTable() {
   const rooms = useRooms();
   const roomName = useRoomName();
   const now = useNow(30_000);
-  const [tab, setTab] = useState<Tab>(() => {
-    const wanted = params.get("tab") as Tab | null;
-    if (wanted && TABS.some((t) => t.id === wanted)) return wanted;
-    return bookings.some((b) => b.status === "paid") ? "review" : "all";
-  });
+  const wanted = params.get("tab") as Tab | null;
+  const [picked, setTab] = useState<Tab | null>(wanted && TABS.some((t) => t.id === wanted) ? wanted : null);
+  /* No tab picked yet: "Perlu dikonfirmasi" when something waits there, else
+     "Semua". Decided once the bookings have loaded (on a fresh page load the
+     list is empty at first), then kept until the admin picks another tab. */
+  const loaded = useBookingsLoaded();
+  const tab: Tab = picked ?? (bookings.some((b) => b.status === "paid") ? "review" : "all");
+  if (picked === null && loaded) setTab(tab);
   const [unit, setUnit] = useState<"all" | UnitId>("all");
   const [q, setQ] = useState("");
   const [manual, setManual] = useState(false);

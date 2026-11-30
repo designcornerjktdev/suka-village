@@ -33,6 +33,13 @@ function useCatalog() {
 }
 
 /** Bookings with their status as it is NOW (a lapsed hold reads as expired). Admin only; [] elsewhere. */
+/** True once the admin's booking list has arrived (shares useBookings' request). */
+export function useBookingsLoaded(): boolean {
+  const admin = useInAdmin();
+  const { data } = useSWR(admin ? "/api/admin/bookings" : null, (u: string) => getJSON<{ bookings: Booking[] }>(u), { refreshInterval: 30_000 });
+  return data !== undefined;
+}
+
 export function useBookings(): Booking[] {
   const admin = useInAdmin();
   const now = useNow(30_000);
