@@ -46,6 +46,19 @@ Jangan pernah meng-commit `.env` atau folder `keys/`.
 | `UPLOAD_DIR` | Folder foto upload, **di luar folder aplikasi** (misalnya `/home/<user>/suka-uploads`), supaya tidak terhapus saat deploy ulang |
 | `SITE_URL` | `https://sukavillage.com`. **Isi paling akhir** (SEO.md §1): selama kosong semua halaman `noindex` |
 
+### Membuat `SESSION_SECRET` dan `CRON_SECRET`
+
+Di Git Bash (Windows) atau terminal server, jalankan dua kali, sekali untuk
+tiap variabel (keduanya harus berbeda):
+
+```bash
+openssl rand -hex 32
+```
+
+Hasilnya 64 karakter acak; tempel ke `.env`. Buat baru untuk produksi,
+jangan memakai nilai dari laptop developer. `CRON_SECRET` yang sama dipakai
+pemanggil cron (§4).
+
 ### Alamat pengunjung dan rate limit
 
 Batas percobaan (login admin, cek promo, booking, cek pesanan) memakai
@@ -66,7 +79,9 @@ buat pasangan baru di server:
 
 ```bash
 mkdir -p keys
-node -e "const {generateKeyPairSync}=require('crypto');const fs=require('fs');const k=generateKeyPairSync('rsa',{modulusLength:2048,publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});fs.writeFileSync('keys/doku-private.pem',k.privateKey,{mode:0o600});fs.writeFileSync('keys/doku-public.pem',k.publicKey)"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/doku-private.pem
+chmod 600 keys/doku-private.pem
+openssl pkey -in keys/doku-private.pem -pubout -out keys/doku-public.pem
 ```
 
 Unggah `keys/doku-public.pem` ke dashboard DOKU produksi sebagai Merchant
