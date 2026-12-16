@@ -166,7 +166,7 @@ export async function readSettingsRow(): Promise<Settings> {
 
 export async function saveSettings(s: Settings) {
   await db.settings.upsert({ where: { id: 1 }, create: { id: 1, data: json(s) }, update: { data: json(s) } });
-  /* The Contact page shows the WhatsApp number. */
+  /* Every page links to the WhatsApp number (header, footer). */
   await revalidate("settings");
 }
 

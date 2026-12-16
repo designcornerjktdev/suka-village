@@ -10,7 +10,7 @@ import { waHref } from "@/content/site";
 import { fill, getDict } from "@/content/dict";
 import { isLocale, localePath, locales } from "@/content/i18n";
 import { breadcrumbs, pageMetadata, roomMeta, roomSchema } from "@/lib/seo";
-import { getRoom, getRooms, paragraphs, roomSlugs } from "@/lib/server/content";
+import { getRoom, getRooms, getWhatsapp, paragraphs, roomSlugs } from "@/lib/server/content";
 
 /**
  * One room, reached from "Discover". As on the owner's reference
@@ -48,6 +48,7 @@ export default async function RoomPage({ params }: PageProps<"/[lang]/rooms/[uni
   const others = (await getRooms()).filter((u) => u.id !== found.id);
   const ask = fill(t.rooms.askMessage, { name: found.name });
   const all = found.photos;
+  const phone = await getWhatsapp();
 
   return (
     <>
@@ -79,7 +80,7 @@ export default async function RoomPage({ params }: PageProps<"/[lang]/rooms/[uni
                   <span>{t.common.bookNow}</span>
                   <ArrowRight size={16} strokeWidth={1.6} aria-hidden="true" />
                 </Link>
-                <a href={waHref(ask)} target="_blank" rel="noopener noreferrer" className="sv-btn sv-btn--ghost">
+                <a href={waHref(ask, phone)} target="_blank" rel="noopener noreferrer" className="sv-btn sv-btn--ghost">
                   <span>{t.rooms.ask}</span>
                   <ArrowUpRight size={16} strokeWidth={1.6} aria-hidden="true" />
                 </a>

@@ -1,4 +1,4 @@
-import { place, social, whatsapp } from "@/content/site";
+import { place, social, waLabel, waNumber } from "@/content/site";
 import type { Locale } from "@/content/i18n";
 import type { Booking, Settings, TemplateId } from "./types";
 import { fmtDate, idr } from "./format";
@@ -210,7 +210,7 @@ export function bookingEmail({
     .map(([href, label], i) => `<td style="padding:0 12px 12px 0;">${button(href, label, i === 0)}</td>`)
     .join("");
 
-  const phone = `+${whatsapp.number.slice(0, 2)} ${whatsapp.number.slice(2, 5)}-${whatsapp.number.slice(5, 9)}-${whatsapp.number.slice(9)}`;
+  const phone = waLabel(settings.contact.whatsapp);
 
   const html = `<!doctype html>
 <html lang="${locale}">
@@ -261,7 +261,7 @@ export function bookingEmail({
         <p style="margin:0 0 6px;font:600 14px/1.5 ${FONT};color:${C.paper};">Suka Village</p>
         <p style="margin:0 0 14px;font:13px/1.6 ${FONT};color:#d6e0d9;">${esc(place.address)}</p>
         <p style="margin:0 0 18px;font:13px/1.6 ${FONT};color:${C.paper};">
-          <a href="https://wa.me/${whatsapp.number}" style="color:${C.paper};text-decoration:underline;">WhatsApp ${esc(phone)}</a>
+          <a href="https://wa.me/${waNumber(settings.contact.whatsapp)}" style="color:${C.paper};text-decoration:underline;">WhatsApp ${esc(phone)}</a>
           &nbsp;·&nbsp;
           <a href="${esc(social.instagram)}" style="color:${C.paper};text-decoration:underline;">Instagram ${esc(social.handle)}</a>
         </p>

@@ -695,7 +695,7 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
             {/* No button here: the one way forward sits at the end of the
                 step, where the reader finishes, and in the bar on a phone. */}
             <div className="sv-bk-help">
-              <a href={waHref(t.common.waHello)} target="_blank" rel="noopener noreferrer">
+              <a href={waHref(t.common.waHello, settings.contact.whatsapp)} target="_blank" rel="noopener noreferrer">
                 {c.help}
                 <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
               </a>

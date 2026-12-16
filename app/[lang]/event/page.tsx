@@ -9,7 +9,7 @@ import { isLocale, localePath, locales, type Locale } from "@/content/i18n";
 import JsonLd from "@/components/JsonLd";
 import PageNav from "@/components/PageNav";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
-import { getSection, paragraphs } from "@/lib/server/content";
+import { getSection, getWhatsapp, paragraphs } from "@/lib/server/content";
 
 /**
  * Event (ref: greenhosthotel.com): corporate and family gatherings, with the
@@ -42,6 +42,7 @@ export default async function EventPage({ params }: PageProps<"/[lang]/event">) 
   if (!isLocale(lang)) notFound();
   const t = getDict(lang);
   const items = await getSection("events");
+  const phone = await getWhatsapp();
 
   return (
     <>
@@ -62,7 +63,7 @@ export default async function EventPage({ params }: PageProps<"/[lang]/event">) 
                 soon={e.soon ? t.common.soon : undefined}
                 actions={
                   <>
-                    <a href={waHref(askMessage(lang, e.id, e.name[lang]))} target="_blank" rel="noopener noreferrer" className="sv-btn sv-btn--primary sv-btn--sm">
+                    <a href={waHref(askMessage(lang, e.id, e.name[lang]), phone)} target="_blank" rel="noopener noreferrer" className="sv-btn sv-btn--primary sv-btn--sm">
                       <span>{t.event.ask}</span>
                       <ArrowUpRight size={16} strokeWidth={1.6} aria-hidden="true" />
                     </a>

@@ -17,11 +17,28 @@ export const brand = {
   name: "Suka Village",
 } as const;
 
-/* OWNER — Linktree, "Reservation Villa & Resto Here" */
+/* OWNER — Linktree, "Reservation Villa & Resto Here". The starting number, and
+   the stand-in when Admin → Pengaturan holds none; the number in use is the
+   one set there. */
 export const whatsapp = { number: "6287726100010" } as const;
 
-export function waHref(message: string) {
-  return `https://wa.me/${whatsapp.number}?text=${encodeURIComponent(message)}`;
+/** Digits for wa.me (62812...) from the number as the admin typed it:
+    "+62 812-3456-7890", "0812 3456 7890", "812...". Not a number: the one above. */
+export function waNumber(typed: string | undefined | null): string {
+  const digits = (typed ?? "").replace(/\D/g, "").replace(/^00/, "");
+  const full = digits.startsWith("0") ? `62${digits.slice(1)}` : digits.startsWith("8") && !(typed ?? "").trim().startsWith("+") ? `62${digits}` : digits.replace(/^620/, "62");
+  return full.length >= 10 && full.length <= 15 ? full : whatsapp.number;
+}
+
+/** The same number to read: "+62 812-3456-7890". */
+export function waLabel(typed: string | undefined | null): string {
+  const n = waNumber(typed);
+  return n.startsWith("62") ? `+62 ${[n.slice(2, 5), n.slice(5, 9), n.slice(9)].filter(Boolean).join("-")}` : `+${n}`;
+}
+
+/** `number` is the one from Admin → Pengaturan: getWhatsapp() on the server, useSettings() in the browser. */
+export function waHref(message: string, number: string | undefined) {
+  return `https://wa.me/${waNumber(number)}?text=${encodeURIComponent(message)}`;
 }
 
 /* --- Photography ----------------------------------------------------------

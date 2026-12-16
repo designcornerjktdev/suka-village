@@ -26,7 +26,7 @@ import { localePath, type Locale } from "@/content/i18n";
  * with no effect scheduled to close it. (An earlier effect that closed it "on
  * navigation" also ran on opening, and shut the menu one frame later.)
  */
-export default function SiteHeader({ locale }: { locale: Locale }) {
+export default function SiteHeader({ locale, phone }: { locale: Locale; phone: string }) {
   const t = getDict(locale);
   const pathname = usePathname() || "";
   const home = localePath(locale);
@@ -161,7 +161,7 @@ export default function SiteHeader({ locale }: { locale: Locale }) {
               <ArrowRight size={16} strokeWidth={1.6} aria-hidden="true" />
             </Link>
             <div className="sv-menu-meta">
-              <a href={waHref(t.common.waHello)} target="_blank" rel="noopener noreferrer">
+              <a href={waHref(t.common.waHello, phone)} target="_blank" rel="noopener noreferrer">
                 WhatsApp <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
               </a>
               <a href={social.instagram} target="_blank" rel="noopener noreferrer">

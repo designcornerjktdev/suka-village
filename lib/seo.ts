@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { brand, listedFacilities, photos, place, share, social, units, whatsapp, type Feature, type ShareKey } from "@/content/site";
+import { brand, listedFacilities, photos, place, share, social, units, waNumber, type Feature, type ShareKey } from "@/content/site";
 import { fill, getDict } from "@/content/dict";
 import { defaultLocale, localePath, locales, type Locale } from "@/content/i18n";
 import { INDEXABLE, SITE_URL } from "./site-url";
@@ -158,7 +158,7 @@ const feature = (name: string) => ({ "@type": "LocationFeatureSpecification", na
  * LodgingBusiness: the plainest type that is certainly true of a villa and
  * two cabins.
  */
-export function siteGraph(locale: Locale) {
+export function siteGraph(locale: Locale, phone: string) {
   const t = getDict(locale);
   return {
     "@context": "https://schema.org",
@@ -178,7 +178,7 @@ export function siteGraph(locale: Locale) {
         description: t.seo.home.description,
         url: abs(localePath(locale)),
         image: [photos.home[0], photos.mainVilla[11], photos.pool[0]].map((p) => abs(p.src)),
-        telephone: `+${whatsapp.number}`,
+        telephone: `+${waNumber(phone)}`,
         address: {
           "@type": "PostalAddress",
           streetAddress: place.street,

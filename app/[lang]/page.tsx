@@ -6,7 +6,7 @@ import { brand, photos, social, waHref } from "@/content/site";
 import { getDict } from "@/content/dict";
 import { isLocale } from "@/content/i18n";
 import { pageMetadata } from "@/lib/seo";
-import { getSection } from "@/lib/server/content";
+import { getSection, getWhatsapp } from "@/lib/server/content";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
   const { lang } = await params;
@@ -34,6 +34,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
   if (!isLocale(lang)) notFound();
   const t = getDict(lang);
   const HERO = (await getSection("home"))[0]?.photos[0] ?? DEFAULT_HERO;
+  const phone = await getWhatsapp();
 
   return (
     <section className="sv-home">
@@ -59,7 +60,7 @@ export default async function Home({ params }: PageProps<"/[lang]">) {
             © {new Date().getFullYear()} {brand.name} · {t.hero.place}
           </p>
           <nav aria-label={t.footer.reach}>
-            <a href={waHref(t.common.waHello)} target="_blank" rel="noopener noreferrer">
+            <a href={waHref(t.common.waHello, phone)} target="_blank" rel="noopener noreferrer">
               WhatsApp <ArrowUpRight size={13} strokeWidth={1.6} aria-hidden="true" />
             </a>
             <a href={social.instagram} target="_blank" rel="noopener noreferrer">

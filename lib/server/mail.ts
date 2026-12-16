@@ -59,7 +59,7 @@ export async function sendTemplates(code: string, templates: TemplateId[], deps:
       /* A confirmed stay comes with its paid invoice as a PDF. */
       const attachments =
         template === "confirmed"
-          ? [{ filename: invoiceFilename(code), content: Buffer.from(await buildInvoicePdf(booking, booking.locale as Locale, (id) => names.get(id) ?? id)), contentType: "application/pdf" }]
+          ? [{ filename: invoiceFilename(code), content: Buffer.from(await buildInvoicePdf(booking, booking.locale as Locale, (id) => names.get(id) ?? id, settings.contact.whatsapp)), contentType: "application/pdf" }]
           : undefined;
       await transport.sendMail({ from, to, subject: mail.subject, html: mail.html, text: mail.text, attachments });
       status = unsent ? "unsent" : "sent";

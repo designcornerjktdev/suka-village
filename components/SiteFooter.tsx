@@ -13,7 +13,7 @@ import { localePath, type Locale } from "@/content/i18n";
  * does not list them again. The two landmark photographs on the Explore page
  * are credited beside them there, as their licences ask.
  */
-export default function SiteFooter({ locale }: { locale: Locale }) {
+export default function SiteFooter({ locale, phone }: { locale: Locale; phone: string }) {
   const t = getDict(locale);
 
   return (
@@ -29,7 +29,7 @@ export default function SiteFooter({ locale }: { locale: Locale }) {
         </a>
 
         <div className="sv-foot-links">
-          <a href={waHref(t.common.waHello)} target="_blank" rel="noopener noreferrer">
+          <a href={waHref(t.common.waHello, phone)} target="_blank" rel="noopener noreferrer">
             WhatsApp <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />
           </a>
           <a href={social.instagram} target="_blank" rel="noopener noreferrer">

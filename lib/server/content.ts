@@ -142,7 +142,7 @@ const cachedWhatsapp = unstable_cache(
 
 export const getRooms = () => orEmpty(cachedRooms, [] as PublicRoom[]);
 export const getSection = (section: ContentSection) => orEmpty(() => cachedSection(section), [] as PublicItem[]);
-/** The WhatsApp number set in Admin → Pengaturan, for the Contact page. */
+/** The WhatsApp number set in Admin → Pengaturan, for every WhatsApp link (waHref). */
 export const getWhatsapp = () => orEmpty(cachedWhatsapp, "");
 
 export async function getRoom(slug: string): Promise<PublicRoom | null> {

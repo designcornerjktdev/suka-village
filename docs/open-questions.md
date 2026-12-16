@@ -34,12 +34,7 @@ Diperbarui: 16 Desember 2026.
 6. **Kembali dari e-wallet di browser lain.** Tamu yang menyelesaikan
    pembayaran di browser lain kembali ke halaman "Cek pesanan" (kode + email),
    bukan langsung ke pesanannya. Apakah itu bisa diterima?
-7. **Nomor WhatsApp.** Nomor di Admin → Pengaturan hanya dipakai sebagai nomor
-   yang tampil di halaman Kontak. Semua link WhatsApp (termasuk di halaman
-   Kontak), email, dan invoice memakai nomor di `content/site.ts`. Kalau owner
-   mengganti nomor di Pengaturan, keduanya jadi berbeda. Apakah semuanya harus
-   ikut Pengaturan?
-8. **Cek kata-kata:**
+7. **Cek kata-kata:**
    - login admin: "Isi email dan kata sandi." dan "Email atau kata sandi
      salah.";
    - acara baru dari CMS, pesan WhatsApp: "Halo Suka Village, saya ingin
@@ -74,6 +69,9 @@ dikosongkan:
 - **Cek status VA:** DOKU sandbox tidak mengirim `paymentFlagStatus`, melainkan
   `paymentFlagReason` "Success" dengan jumlah yang dibayar. Kode menerima
   keduanya (18 Nov 2026).
+- **Nomor WhatsApp:** semua link, email, dan invoice memakai nomor di Admin →
+  Pengaturan (16 Des 2026). Nomor di `content/site.ts` hanya cadangan kalau
+  Pengaturan kosong atau bukan nomor telepon.
 - **Refund:** transfer manual dari dana terpisah untuk semua metode, bukan lewat
   DOKU (16 Des 2026). Langkahnya di [REFUND.md](REFUND.md). Di kode, tandanya
   (`refundOwed`) baru ada di database: belum ada daftar refund di admin atau

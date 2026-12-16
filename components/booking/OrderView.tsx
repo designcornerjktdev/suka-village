@@ -491,7 +491,7 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
                   <RotateCcw size={16} strokeWidth={1.6} aria-hidden="true" />
                   <span>{o.bookAgain}</span>
                 </Link>
-                <a className="sv-btn sv-btn--ghost" href={waHref(`${t.common.waHello} (${booking.code})`)} target="_blank" rel="noopener noreferrer">
+                <a className="sv-btn sv-btn--ghost" href={waHref(`${t.common.waHello} (${booking.code})`, settings.contact.whatsapp)} target="_blank" rel="noopener noreferrer">
                   <MessageCircle size={16} strokeWidth={1.6} aria-hidden="true" />
                   <span>{o.contact}</span>
                 </a>
@@ -625,7 +625,7 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
             )
           ) : null}
 
-          <a className="sv-order-help" href={waHref(`${t.common.waHello} (${booking.code})`)} target="_blank" rel="noopener noreferrer">
+          <a className="sv-order-help" href={waHref(`${t.common.waHello} (${booking.code})`, settings.contact.whatsapp)} target="_blank" rel="noopener noreferrer">
             <MessageCircle size={15} strokeWidth={1.6} aria-hidden="true" />
             {o.contact}
             <ArrowUpRight size={14} strokeWidth={1.5} aria-hidden="true" />

@@ -7,6 +7,7 @@ import JsonLd from "@/components/JsonLd";
 import { brand } from "@/content/site";
 import { getDict } from "@/content/dict";
 import { isLocale, locales, type Locale } from "@/content/i18n";
+import { getWhatsapp } from "@/lib/server/content";
 import { siteGraph, sitePreview, siteRobots } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site-url";
 import { fontVars } from "../fonts";
@@ -60,6 +61,7 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!isLocale(lang)) notFound();
   const locale: Locale = lang;
+  const phone = await getWhatsapp();
 
   return (
     <html
@@ -70,13 +72,13 @@ export default async function LangLayout({ children, params }: LayoutProps<"/[la
         <a href="#main" className="sv-skip">
           {getDict(locale).common.skip}
         </a>
-        <SiteHeader locale={locale} />
+        <SiteHeader locale={locale} phone={phone} />
         <main id="main">{children}</main>
         <NotOnHome locale={locale}>
-          <SiteFooter locale={locale} />
+          <SiteFooter locale={locale} phone={phone} />
         </NotOnHome>
 
-        <JsonLd data={siteGraph(locale)} />
+        <JsonLd data={siteGraph(locale, phone)} />
       </body>
     </html>
   );

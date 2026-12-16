@@ -5,10 +5,9 @@ import { ArrowUpRight } from "lucide-react";
 import JsonLd from "@/components/JsonLd";
 import PageNav from "@/components/PageNav";
 import Showcase from "@/components/Showcase";
-import { photos, place, social, waHref, whatsapp } from "@/content/site";
+import { photos, place, social, waHref, waLabel } from "@/content/site";
 import { getDict } from "@/content/dict";
 import { isLocale, locales } from "@/content/i18n";
-import { formatPhone } from "@/lib/booking/format";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 import { getSection, getWhatsapp, paragraphs } from "@/lib/server/content";
 
@@ -53,7 +52,7 @@ export default async function ContactPage({ params }: PageProps<"/[lang]/contact
   const mapHref = location?.link || place.mapHref;
   const MAP_QUERY = `${plusCode} Sukalarang, Sukabumi`;
   /* The WhatsApp number is set in Admin → Pengaturan (IA: C6). */
-  const phone = (await getWhatsapp()) || `+${whatsapp.number}`;
+  const phone = await getWhatsapp();
 
   return (
     <>
@@ -88,7 +87,7 @@ export default async function ContactPage({ params }: PageProps<"/[lang]/contact
               }
               actions={
                 <>
-                  <a href={waHref(t.common.waHello)} target="_blank" rel="noopener noreferrer" className="sv-btn sv-btn--primary sv-btn--sm">
+                  <a href={waHref(t.common.waHello, phone)} target="_blank" rel="noopener noreferrer" className="sv-btn sv-btn--primary sv-btn--sm">
                     <span>{c.chat}</span>
                     <ArrowUpRight size={16} strokeWidth={1.6} aria-hidden="true" />
                   </a>
@@ -104,8 +103,8 @@ export default async function ContactPage({ params }: PageProps<"/[lang]/contact
                   <p key={p}>{p}</p>
                 ))}
               </div>
-              <a href={waHref(t.common.waHello)} target="_blank" rel="noopener noreferrer" className="sv-contact-number tnum">
-                {formatPhone(phone)}
+              <a href={waHref(t.common.waHello, phone)} target="_blank" rel="noopener noreferrer" className="sv-contact-number tnum">
+                {waLabel(phone)}
               </a>
             </Showcase>
 

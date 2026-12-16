@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { place, whatsapp } from "@/content/site";
+import { place, waLabel } from "@/content/site";
 import type { Locale } from "@/content/i18n";
 import type { Booking } from "@/lib/booking/types";
 import { fmtDate, fmtDateTime, formatPhone, idr } from "@/lib/booking/format";
@@ -84,7 +84,7 @@ const safe = (s: string) =>
 export const invoiceNumber = (code: string) => `INV-${code}`;
 export const invoiceFilename = (code: string) => `Invoice-${code}.pdf`;
 
-export async function buildInvoicePdf(b: Booking, locale: Locale, roomName: (id: string) => string): Promise<Uint8Array> {
+export async function buildInvoicePdf(b: Booking, locale: Locale, roomName: (id: string) => string, phone: string): Promise<Uint8Array> {
   const t = T[locale];
   const doc = await PDFDocument.create();
   doc.setTitle(`${t.title} ${invoiceNumber(b.code)}`);
@@ -135,7 +135,7 @@ export async function buildInvoicePdf(b: Booking, locale: Locale, roomName: (id:
     text(l, L, ly, { size: 9, color: SOFT });
     ly -= 12;
   }
-  text(`WhatsApp ${formatPhone(`+${whatsapp.number}`)}`, L, ly, { size: 9, color: SOFT });
+  text(`WhatsApp ${waLabel(phone)}`, L, ly, { size: 9, color: SOFT });
   ly -= 12;
   let ry = y;
   for (const [k, v] of meta) {
