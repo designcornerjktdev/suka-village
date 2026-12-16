@@ -222,7 +222,7 @@ async function settle(trxId: string | undefined, amount: string | undefined, eve
         message: [
           `Pesanan ${code} sudah berakhir (${b.status}), tetapi DOKU melaporkan pembayaran ${rupiah} untuknya.`,
           "",
-          "Kamar tidak lagi ditahan untuk tamu ini. Mohon proses refund di dashboard DOKU dan hubungi tamu.",
+          "Kamar tidak lagi ditahan untuk tamu ini. Mohon hubungi tamu untuk meminta nomor rekening, lalu transfer refund secara manual.",
         ].join("\n"),
         rows: [
           ["Kode pesanan", code],
