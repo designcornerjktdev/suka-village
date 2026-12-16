@@ -76,6 +76,7 @@ npm run doku:check -- va_bni  # cek koneksi sandbox DOKU
 | [docs/PRODUCT.md](docs/PRODUCT.md) | Brief klien yang mengikat, aturan desain, identitas brand. |
 | [docs/BOOKING.md](docs/BOOKING.md) | Kontrak backend: model data, status booking, endpoint, payment, email, akses admin, checklist go-live (§10). |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Memasang di VPS (atau Hostinger Web App) dengan MySQL/MariaDB: env, database, build, cron, DOKU, email, backup. |
+| [docs/REFUND.md](docs/REFUND.md) | Panduan admin untuk refund lewat transfer manual. |
 | [docs/open-questions.md](docs/open-questions.md) | Pertanyaan yang masih menunggu DOKU, owner, dan desainer. |
 | [docs/superpowers/](docs/superpowers/) | Desain dan rencana implementasi backend. |
 | [docs/REPLACE.md](docs/REPLACE.md) | Data yang masih menunggu owner (harga, kebijakan, foto, dll.). Tidak boleh live sebelum terisi. |

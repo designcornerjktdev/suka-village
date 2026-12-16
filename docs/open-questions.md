@@ -74,14 +74,10 @@ dikosongkan:
 - **Cek status VA:** DOKU sandbox tidak mengirim `paymentFlagStatus`, melainkan
   `paymentFlagReason` "Success" dengan jumlah yang dibayar. Kode menerima
   keduanya (18 Nov 2026).
-- **Refund:** transfer manual dari dana terpisah, bukan lewat DOKU dan bukan
-  dari uang yang masuk ke DOKU (16 Des 2026). Di DOKU transaksinya tetap
-  tercatat sukses. Admin meminta nomor rekening tamu, mentransfer, lalu
-  mencatat tanggal dan buktinya di catatan internal booking.
-  Tandanya (`refundOwed`) baru ada di database: admin melihat pengingat hanya
-  untuk booking yang ditolak, dan menerima email hanya untuk pembayaran yang
-  masuk setelah booking berakhir. Booking yang dibatalkan setelah bayar tidak
-  punya pengingat. Belum ada daftar refund atau tombol "sudah direfund".
+- **Refund:** transfer manual dari dana terpisah untuk semua metode, bukan lewat
+  DOKU (16 Des 2026). Langkahnya di [REFUND.md](REFUND.md). Di kode, tandanya
+  (`refundOwed`) baru ada di database: belum ada daftar refund di admin atau
+  tombol "sudah direfund".
 - **ShopeePay lewat Checkout:** sudah bisa (16 Des 2026). Seed mematikannya,
   jadi nyalakan di Admin → Pengaturan.
 - **OVO tanpa account binding:** bisa lewat Checkout, jadi tidak perlu layar

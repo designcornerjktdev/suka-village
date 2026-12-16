@@ -40,6 +40,7 @@ Cek sebelum deploy: `npx tsc --noEmit`, `npx eslint app components lib content`,
 | PRODUCT.md | Brief klien yang mengikat, aturan desain, identitas brand. **Baca dulu.** |
 | REPLACE.md | Yang masih menunggu owner atau belum dikonfirmasi. |
 | BOOKING.md | Cara kerja booking dan CMS, dan langkah ke produksi. |
+| REFUND.md | Panduan admin untuk refund (transfer manual). |
 | SEO.md | SEO, saklar `SITE_URL`, skor Lighthouse terakhir. |
 | AGENTS.md | Next.js 16 berbeda dari versi lama: baca `node_modules/next/dist/docs/` sebelum memakai API yang belum dikenal. |
 

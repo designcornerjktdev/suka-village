@@ -227,7 +227,7 @@ Di dashboard DOKU produksi:
    sudah bisa; nyalakan di Admin → Pengaturan.
 5. Uji sebelum dibuka ke publik: `npm run doku:check` (menolak berjalan bila
    `DOKU_ENV=production`, jadi lakukan di staging/sandbox), lalu satu booking
-   nyata bernominal kecil dan refund lewat transfer manual (tidak lewat DOKU).
+   nyata bernominal kecil dan refund lewat transfer manual ([REFUND.md](REFUND.md)).
 
 ## 6. Email
 
