@@ -13,7 +13,7 @@ melanjutkan proyek ini: baca ini dulu, lalu PRODUCT.md.
   `rsp2/villa-landing`). Link ini selalu menampilkan deploy terbaru; link
   `villa-landing-<kode>-rsp2.vercel.app` per deploy dikunci login Vercel.
 - **Backend (17 November 2026, branch `backend`):** booking dan CMS memakai
-  MariaDB/MySQL (Prisma; deploy di Hostinger Web App), pembayaran DOKU,
+  MariaDB/MySQL (Prisma; deploy di VPS), pembayaran DOKU,
   email, login admin, upload ke disk,
   dan cron; halaman publik membaca dari database. Cara pasang: DEPLOY.md.
   Desain dan rencana: docs/superpowers/. Pertanyaan terbuka:
@@ -180,9 +180,9 @@ Cek sebelum deploy: `npx tsc --noEmit`, `npx eslint app components lib content`,
   kamar tidur Main Villa (3 atau 4), toko ada atau tidak, foto Family
   Gathering, lisensi web Helvetica (kalau ingin sama di semua perangkat),
   domain asli.
-- **Ke produksi, oleh developer** (BOOKING.md): database, payment gateway,
-  pengiriman email, login admin sungguhan; lalu isi `SITE_URL` dan daftarkan
-  ke Google Search Console. Website berdiri sendiri: tidak tersambung ke
+- **Ke produksi, oleh developer** (DEPLOY.md): HTTPS di VPS, cron, DOKU
+  produksi, SMTP, backup; lalu isi `SITE_URL` dan daftarkan ke Google Search
+  Console. Website berdiri sendiri: tidak tersambung ke
   BookandLink atau channel manager/OTA lain, dan BookandLink rencananya akan
   dihentikan (keputusan 27 November 2026). Ketersediaan dikelola di Kalender
   admin. Reza adalah product designer; bagian ini bukan

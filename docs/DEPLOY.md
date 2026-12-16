@@ -222,8 +222,8 @@ Di dashboard DOKU produksi:
    - Non-SNAP: Credit Card, dan metode yang `DOKU_*_CHECKOUT="1"`.
    Jangan salin dari address bar situs: `/id/api/...` ditolak 404.
 4. Aktifkan hanya metode yang dipakai. Metode yang mati di Admin → Pengaturan
-   juga harus mati di DOKU. **OVO dan GoPay tidak dipakai** (lihat
-   open-questions #1, #2).
+   juga harus mati di DOKU. **GoPay tidak tersedia**, dan OVO serta
+   ShopeePay tetap mati sampai DOKU menjawab (open-questions #2).
 5. Uji sebelum dibuka ke publik: `npm run doku:check` (menolak berjalan bila
    `DOKU_ENV=production`, jadi lakukan di staging/sandbox), lalu satu booking
    nyata bernominal kecil dan refund manual di dashboard DOKU.

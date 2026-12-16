@@ -1,8 +1,8 @@
 /**
  * The seam for BookandLink (design §14), Suka Village's booking engine that
- * is already connected to the OTAs (Airbnb, Booking.com, ...). Not built yet:
- * how BookandLink is reached (webhook, polling, iCal) is still being asked
- * (docs/open-questions.md). At launch no channel is set, so this does nothing
+ * is already connected to the OTAs (Airbnb, Booking.com, ...). Not built,
+ * and not planned: the website stands alone (decided 27 Nov 2026,
+ * docs/open-questions.md). At launch no channel is set, so this does nothing
  * and dates sold elsewhere are closed by hand in Admin → Kalender.
  *
  * Every change to the nights the website holds passes through here AFTER it
