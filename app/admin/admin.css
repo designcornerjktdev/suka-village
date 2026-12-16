@@ -173,40 +173,8 @@
 }
 @media (min-width: 1024px) { .ad-drawer { display: none; } }
 
-/* The prototype notice: one slim line above the page, never a banner. */
-.ad-demo {
-  --ad-icon: 15px;
-  display: flex; align-items: center; gap: 0.625rem;
-  margin-top: 1rem;
-  padding: 0.375rem 0.375rem 0.375rem 0.75rem;
-  border: 1px solid var(--ad-warn-line); border-radius: var(--ad-r);
-  background: var(--ad-warn-soft); color: var(--ad-warn);
-  font-size: 0.8125rem; line-height: 1.4;
-}
-.ad-demo > .lucide { color: var(--ad-warn); }
-.ad-demo p { flex: 1; min-width: 0; }
-@media (max-width: 1679px) { .ad-demo-more { display: none; } }
-.ad-demo strong { font-weight: 600; }
-.ad-demo-reset {
-  --ad-icon: 14px;
-  display: inline-flex; flex: none; align-items: center; gap: 0.375rem;
-  min-height: var(--ad-ctl-sm); padding: 0 0.625rem;
-  border: 1px solid var(--ad-warn-line); border-radius: var(--ad-r-sm); background: #fff;
-  font: inherit; font-size: 0.75rem; font-weight: 500; color: var(--ad-warn);
-  cursor: pointer;
-  transition: background-color 150ms ease;
-}
-.ad-demo-reset:hover { background: #fffaf0; }
-.ad-demo-short { display: none; }
-@media (max-width: 639px) {
-  .ad-demo { margin-top: 0.75rem; }
-  .ad-demo-more, .ad-demo-desc { display: none; }
-  .ad-demo-short { display: inline; }
-}
-
-/* The notice and the page share one measure, so their edges line up: the
-   frame's full width less the gutters, up to --ad-max, centred past it. */
-.ad-demo, .ad-main { width: min(calc(100% - 2 * var(--ad-gutter)), var(--ad-max)); margin-inline: auto; }
+/* The frame's full width less the gutters, up to --ad-max, centred past it. */
+.ad-main { width: min(calc(100% - 2 * var(--ad-gutter)), var(--ad-max)); margin-inline: auto; }
 .ad-main { padding: 1.75rem 0 4rem; }
 
 .ad-gate { --ad-icon: 20px; display: flex; align-items: center; justify-content: center; gap: 0.625rem; min-height: 100vh; color: var(--ad-ink-3); }

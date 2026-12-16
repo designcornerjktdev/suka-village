@@ -7,8 +7,7 @@
  * sitemap entry and share image points at that domain.
  *
  * Without it the site is treated as a preview: every page is noindex and
- * robots.txt turns crawlers away. That is the right state for the prototype,
- * whose bookings and payments are examples (lib/booking/config.ts), and it is
+ * robots.txt turns crawlers away. That is
  * the default so a forgotten variable hides the site instead of publishing it.
  *
  * Read on the server only, and at build time for the static pages, so a change

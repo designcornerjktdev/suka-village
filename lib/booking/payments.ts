@@ -45,28 +45,6 @@ export const GUEST_GROUPS: PaymentGroup[] = ["qris", "va", "ewallet", "card"];
 export const methodInfo = (id: PaymentMethodId) => METHODS.find((m) => m.id === id) ?? METHODS[0];
 
 /**
- * What the guest pays WITH. In production the gateway returns this when the
- * charge is created; here it is made up, and the order page labels it so.
- */
-export function mockReference(method: PaymentMethodId, code: string) {
-  const digits = (n: number) =>
-    Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => String(b % 10)).join("");
-  const info = methodInfo(method);
-  switch (info.group) {
-    case "va":
-      return `8808${digits(12)}`;
-    case "qris":
-      return `00020101021226DEMO${code.replace("-", "")}${digits(8)}`;
-    case "ewallet":
-      return `https://example.com/pay/${info.id}/${code}`;
-    case "card":
-      return `https://example.com/checkout/${code}`;
-    default:
-      return "";
-  }
-}
-
-/**
  * A charge opened through DOKU Checkout stores the Checkout page URL
  * (…/checkout-link-v2/…, or …/checkout/link/… on older hosts) as its
  * reference; the order page opens it as DOKU's pop-up. Not just any URL:

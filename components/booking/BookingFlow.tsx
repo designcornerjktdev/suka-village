@@ -8,7 +8,6 @@ import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Info, LoaderCircle, Minus, 
 import { photos, waHref } from "@/content/site";
 import { fill, getDict } from "@/content/dict";
 import { localePath, type Locale } from "@/content/i18n";
-import { DEMO } from "@/lib/booking/config";
 import { checkPromo, createBooking } from "@/lib/booking/api";
 import { useOccupancy, usePromo, useRates, useRoomName, useRooms, useSellableRooms, useSettings } from "@/lib/booking/hooks";
 import { anyTaken, freeFor, fullFor, unitStatus } from "@/lib/booking/occupancy";
@@ -283,7 +282,6 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
         </span>
         <strong className="tnum">{idr(q.total)}</strong>
       </p>
-      {DEMO ? <p className="sv-bk-demo">{c.demoPrice}</p> : null}
     </div>
   ) : null;
 
@@ -330,13 +328,6 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
           className="sv-cal sv-cal--wide"
         />
       </div>
-
-      {DEMO ? (
-        <p className="sv-demo" role="note">
-          <Info size={16} strokeWidth={1.6} aria-hidden="true" />
-          {t.avail.demo}
-        </p>
-      ) : null}
 
       <div className="sv-bk-guests">
         <div className="sv-stepper">
@@ -425,7 +416,6 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
           );
         })}
       </ul>
-      {DEMO ? <p className="sv-bk-demo">{c.demoPrice}</p> : null}
     </div>,
 
     /* 3. Guest ------------------------------------------------------------ */

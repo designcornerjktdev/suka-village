@@ -1,13 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Info, Plus, Shuffle, TicketPercent } from "lucide-react";
+import { Plus, Shuffle, TicketPercent } from "lucide-react";
 import { Badge, ConfirmDelete, Empty, PageHeader, RowActions, Sheet, SheetFooter, Toggle, toast } from "./ui";
 import { useBookings, usePromos, useRoomName, useRooms } from "@/lib/booking/hooks";
 import { createPromo, deletePromo, savePromo, type PromoInput, type PromoSaveError } from "@/lib/booking/api";
 import { fmtDate, idr, randomCode, todayISO } from "@/lib/booking/format";
 import { normalizeCode, promoLabel, promoUses } from "@/lib/booking/promo";
-import { DEMO } from "@/lib/booking/config";
 import type { Booking, Promo } from "@/lib/booking/types";
 
 /**
@@ -60,12 +59,6 @@ export default function PromosEditor() {
     <>
       <PageHeader title="Promo" lead="Kode yang tamu ketik di langkah terakhir booking untuk mendapat potongan harga." actions={add} />
 
-      {DEMO ? (
-        <p className="ad-note">
-          <Info size={15} strokeWidth={1.6} aria-hidden="true" />
-          Dua kode berlabel &quot;Contoh&quot; sudah disiapkan untuk mencoba. Hapus atau ubah sebelum situs dibuka untuk umum.
-        </p>
-      ) : null}
 
       {promos.length ? (
         <div className="ad-table-wrap">

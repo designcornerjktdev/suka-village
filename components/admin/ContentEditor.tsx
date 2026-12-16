@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight, CircleCheck, Clock, Eye, EyeOff, ImageOff, Info, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpRight, CircleCheck, Clock, Eye, EyeOff, ImageOff, Plus } from "lucide-react";
 import StorePhoto from "../StorePhoto";
 import PhotoManager from "./PhotoManager";
 import { Badge, Card, ConfirmDelete, Empty, PageHeader, RowActions, SaveBar, Select, Sheet, SheetFooter, Toggle, toast } from "./ui";
 import { useContent } from "@/lib/booking/hooks";
 import { saveContent } from "@/lib/booking/api";
-import { DEMO } from "@/lib/booking/config";
 import { uid } from "@/lib/booking/format";
 import type { ContentItem, ContentSection } from "@/lib/booking/types";
 
@@ -58,13 +57,6 @@ export default function ContentEditor() {
   return (
     <>
       <PageHeader title="Konten" lead="Teks dan foto di setiap halaman, dalam bahasa Indonesia dan Inggris. Untuk kamar, buka Kamar & harga." />
-      {DEMO ? (
-        <p className="ad-note">
-          <Info size={15} strokeWidth={1.6} aria-hidden="true" />
-          Prototipe: perubahan tersimpan di browser ini, tapi situs publik masih membaca konten dari kode sampai developer
-          menyambungkannya ke database.
-        </p>
-      ) : null}
 
       <div className="ad-tabs ad-tabs--line" role="tablist" aria-label="Bagian situs">
         {SECTIONS.map((s) => (

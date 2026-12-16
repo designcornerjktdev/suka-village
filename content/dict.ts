@@ -148,7 +148,6 @@ type Copy = {
     cta: string;
   };
   avail: {
-    demo: string;
     clear: string;
     free: string;
     full: string;
@@ -184,7 +183,6 @@ type Copy = {
     pickRoom: string;
     minNights: string;
     notBookable: string;
-    demoPrice: string;
     detailsTitle: string;
     detailsLead: string;
     name: string;
@@ -247,9 +245,6 @@ type Copy = {
     rejectedLead: string;
     reason: string;
     refund: string;
-    demoWaitLead: string;
-    simulateAccept: string;
-    simulateReject: string;
     openAdmin: string;
     pendingTitle: string;
     pendingLead: string;
@@ -272,7 +267,6 @@ type Copy = {
     cardTitle: string;
     cardGo: string;
     cardNote: string;
-    demoRef: string;
     paidCheck: string;
     checking: string;
     notYet: string;
@@ -282,10 +276,6 @@ type Copy = {
     cancelConfirm: string;
     cancelYes: string;
     keep: string;
-    demoTitle: string;
-    demoLead: string;
-    simulatePaid: string;
-    simulateExpire: string;
     paidTitle: string;
     paidLead: string;
     stayingTitle: string;
@@ -302,8 +292,6 @@ type Copy = {
     cancelledLead: string;
     notFoundTitle: string;
     notFoundLead: string;
-    /** Prototype only: the bookings this browser holds, so a demo never dead-ends. */
-    recentTitle: string;
     details: string;
     stay: string;
     rooms: string;
@@ -582,7 +570,6 @@ const id: Copy = {
     cta: "Cek ketersediaan",
   },
   avail: {
-    demo: "Ketersediaan di halaman ini masih contoh, bukan data sebenarnya. Pesanan di prototipe ini tidak memesan kamar dan tidak menagih apa pun.",
     clear: "Ulangi",
     free: "Tersedia",
     full: "Penuh",
@@ -616,7 +603,6 @@ const id: Copy = {
     partly: "{free} dari {total} malam kosong. Ubah tanggal, atau tanyakan lewat WhatsApp.",
     minNights: "Minimal {n} malam",
     notBookable: "Belum bisa dipesan online. Tanyakan lewat WhatsApp.",
-    demoPrice: "Harga di prototipe ini masih contoh. Harga asli diatur pemilik di halaman admin.",
     detailsTitle: "Data pemesan",
     detailsLead: "Tidak perlu membuat akun. Instruksi pembayaran dan konfirmasi dikirim ke email di bawah.",
     name: "Nama lengkap",
@@ -703,9 +689,6 @@ const id: Copy = {
     rejectedLead: "Mohon maaf, {name}. Kami tidak dapat mengonfirmasi pesanan ini.",
     reason: "Alasan",
     refund: "Pembayaran Anda sebesar {total} dikembalikan sepenuhnya. Tim kami akan menghubungi Anda untuk prosesnya.",
-    demoWaitLead: "Di versi asli, admin yang menekan Terima atau Tolak di panel admin, dan halaman ini berubah sendiri.",
-    simulateAccept: "Simulasikan admin menerima",
-    simulateReject: "Simulasikan admin menolak",
     openAdmin: "Buka panel admin",
     timeLeft: "Sisa waktu",
     payBefore: "Bayar sebelum {time}",
@@ -724,7 +707,6 @@ const id: Copy = {
     cardTitle: "Bayar dengan kartu",
     cardGo: "Lanjut ke halaman pembayaran",
     cardNote: "Anda akan diarahkan ke halaman pembayaran yang aman milik penyedia pembayaran.",
-    demoRef: "Nomor dan kode di prototipe ini contoh. Jangan dibayar.",
     paidCheck: "Saya sudah bayar",
     checking: "Mengecek pembayaran",
     notYet: "Pembayaran belum kami terima. Biasanya masuk dalam beberapa menit setelah Anda bayar.",
@@ -734,10 +716,6 @@ const id: Copy = {
     cancelConfirm: "Batalkan pesanan ini? Kamar akan kami lepas.",
     cancelYes: "Ya, batalkan",
     keep: "Tidak jadi",
-    demoTitle: "Mode demo",
-    demoLead: "Di versi asli, halaman ini berubah sendiri saat penyedia pembayaran mengabarkan pembayaran masuk.",
-    simulatePaid: "Simulasikan pembayaran berhasil",
-    simulateExpire: "Simulasikan waktu habis",
     paidTitle: "Pembayaran *diterima*",
     paidLead: "Terima kasih, {name}. Sampai jumpa di Suka Village.",
     stayingTitle: "Selamat *menginap*",
@@ -753,8 +731,7 @@ const id: Copy = {
     cancelledTitle: "Pesanan *dibatalkan*",
     cancelledLead: "Pesanan ini sudah dibatalkan dan kamarnya kami lepas. Kalau ini keliru, hubungi kami lewat WhatsApp.",
     notFoundTitle: "Pesanan tidak ditemukan",
-    notFoundLead: "Periksa lagi kode pesanannya. Di prototipe ini, pesanan hanya tersimpan di browser tempat pesanan dibuat, dan hilang kalau data contoh direset dari admin.",
-    recentTitle: "Pesanan terbaru di browser ini",
+    notFoundLead: "Periksa lagi kode pesanannya, atau buka lewat link di email pesanan Anda.",
     details: "Detail pesanan",
     stay: "Menginap",
     rooms: "Kamar",
@@ -1035,7 +1012,6 @@ const en: Copy = {
     cta: "Check availability",
   },
   avail: {
-    demo: "Availability on this page is an example, not live data. Bookings in this prototype reserve nothing and charge nothing.",
     clear: "Start over",
     free: "Available",
     full: "Fully booked",
@@ -1069,7 +1045,6 @@ const en: Copy = {
     partly: "{free} of {total} nights free. Change your dates, or ask us on WhatsApp.",
     minNights: "Minimum {n} nights",
     notBookable: "Not bookable online yet. Ask us on WhatsApp.",
-    demoPrice: "Prices in this prototype are examples. The owner sets the real rates in the admin.",
     detailsTitle: "Your details",
     detailsLead: "No account needed. Payment instructions and your confirmation go to the email below.",
     name: "Full name",
@@ -1156,9 +1131,6 @@ const en: Copy = {
     rejectedLead: "We are sorry, {name}. We were not able to confirm this booking.",
     reason: "Reason",
     refund: "Your payment of {total} is refunded in full. Our team will be in touch about the refund.",
-    demoWaitLead: "In the real version the admin presses Accept or Reject in the admin panel, and this page updates on its own.",
-    simulateAccept: "Simulate the admin accepting",
-    simulateReject: "Simulate the admin rejecting",
     openAdmin: "Open the admin panel",
     timeLeft: "Time left",
     payBefore: "Pay before {time}",
@@ -1177,7 +1149,6 @@ const en: Copy = {
     cardTitle: "Pay by card",
     cardGo: "Continue to the payment page",
     cardNote: "You will be taken to the payment provider's secure payment page.",
-    demoRef: "Numbers and codes in this prototype are examples. Do not pay them.",
     paidCheck: "I have paid",
     checking: "Checking your payment",
     notYet: "We have not received the payment yet. It usually arrives within a few minutes of paying.",
@@ -1187,10 +1158,6 @@ const en: Copy = {
     cancelConfirm: "Cancel this booking? We will release the room.",
     cancelYes: "Yes, cancel",
     keep: "Keep it",
-    demoTitle: "Demo mode",
-    demoLead: "In the real version this page updates on its own when the payment provider reports the payment.",
-    simulatePaid: "Simulate a successful payment",
-    simulateExpire: "Simulate running out of time",
     paidTitle: "Payment *received*",
     paidLead: "Thank you, {name}. See you at Suka Village.",
     stayingTitle: "Enjoy your *stay*",
@@ -1206,8 +1173,7 @@ const en: Copy = {
     cancelledTitle: "Booking *cancelled*",
     cancelledLead: "This booking has been cancelled and the room released. If this is a mistake, reach us on WhatsApp.",
     notFoundTitle: "Booking not found",
-    notFoundLead: "Check the booking code again. In this prototype, bookings are only stored in the browser they were made in, and are gone if the example data is reset from the admin.",
-    recentTitle: "Latest bookings in this browser",
+    notFoundLead: "Check the booking code again, or open it from the link in your booking email.",
     details: "Booking details",
     stay: "Stay",
     rooms: "Rooms",

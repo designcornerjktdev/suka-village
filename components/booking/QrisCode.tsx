@@ -1,9 +1,8 @@
 import QRCode from "qrcode";
 
 /**
- * The real QRIS code: the string DOKU returns for the charge, drawn as an SVG
- * in the same frame as DemoQR (class sv-qr), so the order page looks the
- * same. Quiet zone of 2 modules, as DemoQR draws.
+ * The QRIS code: the string DOKU returns for the charge, drawn as an SVG
+ * (class sv-qr) with a quiet zone of 2 modules.
  */
 
 /** The dark modules as one SVG path, for the given QR string. */

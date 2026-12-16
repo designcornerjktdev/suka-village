@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ImageOff, Info, Plus, Trash2 } from "lucide-react";
+import { ImageOff, Plus, Trash2 } from "lucide-react";
 import type { Feature } from "@/content/site";
 import { dict } from "@/content/dict";
 import StorePhoto from "../StorePhoto";
@@ -11,7 +11,6 @@ import { Badge, ConfirmDelete, Dialog, Empty, PageHeader, RowActions, Sheet, She
 import { useRates, useRooms } from "@/lib/booking/hooks";
 import { archiveRoom, createRoom, saveRate, saveRoom } from "@/lib/booking/api";
 import { addDays, idr, todayISO, uid } from "@/lib/booking/format";
-import { DEMO } from "@/lib/booking/config";
 import type { Room, UnitRate } from "@/lib/booking/types";
 
 /**
@@ -63,12 +62,6 @@ export default function RoomsEditor() {
   return (
     <>
       <PageHeader title="Kamar & harga" lead="Nama, ukuran, fasilitas, deskripsi, foto, dan harga tiap kamar." actions={addButton} />
-      {DEMO ? (
-        <p className="ad-note ad-note--warn">
-          <Info size={15} strokeWidth={1.6} aria-hidden="true" />
-          Harga di bawah masih contoh untuk prototipe. Isi dengan harga asli sebelum situs dibuka untuk umum.
-        </p>
-      ) : null}
 
       {rooms.length ? (
         <ol className="ad-records">

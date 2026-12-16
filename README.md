@@ -1,7 +1,7 @@
 # Suka Village
 
 Website Suka Village (villa dan kabin keluarga di Sukalarang, Sukabumi), dua
-bahasa (Indonesia di `/id`, Inggris di `/en`), plus prototipe booking tamu dan
+bahasa (Indonesia di `/id`, Inggris di `/en`), plus booking online dan
 CMS admin.
 
 - **Tampilan dan alur:** final. Semua halaman, layar booking, dan layar admin
@@ -23,7 +23,7 @@ npm ci
 npm run dev        # http://localhost:3000
 ```
 
-Admin: `/admin/login`, email dan kata sandi apa saja (prototipe).
+Admin: `/admin/login`; akun pertama dibuat oleh `npm run db:seed` (lihat di bawah).
 
 Build produksi, di hosting apa pun yang menjalankan Next.js (Vercel, VPS,
 Docker):
@@ -75,7 +75,7 @@ npm run doku:check -- va_bni  # cek koneksi sandbox DOKU
 | [docs/HANDOFF.md](docs/HANDOFF.md) | Status proyek, aturan yang selalu berlaku, riwayat revisi, peta kode. **Baca dulu.** |
 | [docs/PRODUCT.md](docs/PRODUCT.md) | Brief klien yang mengikat, aturan desain, identitas brand. |
 | [docs/BOOKING.md](docs/BOOKING.md) | Kontrak backend: model data, status booking, endpoint, payment, email, akses admin, checklist go-live (§10). |
-| [docs/DEPLOY.md](docs/DEPLOY.md) | Memasang di Hostinger Web App dengan MySQL/MariaDB: env, database, build, cron, DOKU, email, backup. |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Memasang di VPS (atau Hostinger Web App) dengan MySQL/MariaDB: env, database, build, cron, DOKU, email, backup. |
 | [docs/open-questions.md](docs/open-questions.md) | Pertanyaan yang masih menunggu DOKU, owner, dan desainer. |
 | [docs/superpowers/](docs/superpowers/) | Desain dan rencana implementasi backend. |
 | [docs/REPLACE.md](docs/REPLACE.md) | Data yang masih menunggu owner (harga, kebijakan, foto, dll.). Tidak boleh live sebelum terisi. |
@@ -98,7 +98,7 @@ react-day-picker (kalender), lucide-react (ikon).
 | `app/[lang]/` | Halaman publik. `app/admin/` untuk CMS. |
 | `app/globals.css` | Gaya situs publik. `app/admin/admin.css` untuk admin. |
 | `components/` | Komponen situs. `components/booking/` dan `components/admin/` untuk booking dan CMS. |
-| `lib/booking/` | Prototipe booking dan CMS. `api.ts` (tulis) dan `hooks.ts` (baca) adalah dua titik yang diganti dengan backend. |
+| `lib/booking/` | Sisi klien booking dan CMS: `api.ts` (tulis) dan `hooks.ts` (baca) memanggil API. Backend di `lib/server/`. |
 | `public/photos/` | Foto properti dari owner, sisi terpanjang 1800px. |
 
 ## Perubahan tampilan

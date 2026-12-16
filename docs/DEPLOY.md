@@ -142,6 +142,44 @@ Di hPanel → Websites → Node.js (Web App):
 - Batas memori dan proses per paket ada di halaman limits Hostinger; pantau
   setelah launch.
 
+### VPS (Nginx + PM2)
+
+Produksi memakai VPS AlmaLinux dengan Node.js, MariaDB, PM2, dan Nginx
+(Desember 2026). Setelah langkah Build di atas:
+
+```bash
+pm2 start npm --name suka-village -- start
+pm2 save && pm2 startup
+```
+
+Nginx meneruskan ke `127.0.0.1:3000`:
+
+```nginx
+client_max_body_size 25m;          # foto upload sampai 20 MB
+
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+- **HTTPS wajib sebelum admin bisa login.** Cookie session bertanda `Secure`,
+  jadi lewat HTTP browser tidak menyimpannya dan halaman login tidak pernah
+  masuk. Pasang dengan `certbot --nginx`.
+- Buka port 80, 443, dan SSH saja. Port 3000 dan 3306 jangan dibuka.
+- Header keamanan (HSTS dan lainnya) dikirim aplikasi dari `next.config.ts`,
+  tidak perlu diulang di Nginx.
+
+Memperbarui versi yang sudah jalan:
+
+```bash
+git pull
+npm ci && npx prisma migrate deploy && npm run build
+pm2 restart suka-village
+```
+
 ## 4. Cron (dua tugas terjadwal)
 
 | Endpoint | Jadwal | Isi |
@@ -155,6 +193,9 @@ Di hPanel → Advanced → Cron Jobs (atau crontab di VPS):
 * * * * *   curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://sukavillage.com/api/cron/expire > /dev/null
 0 2 * * *   curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://sukavillage.com/api/cron/reminder > /dev/null
 ```
+
+Jadwal di atas untuk server berzona waktu UTC. Bila server memakai
+`Asia/Jakarta` (cek `timedatectl`), reminder ditulis `0 9 * * *`.
 
 Ganti `$CRON_SECRET` dengan nilainya bila panel tidak mendukung variabel.
 Kalau cron terlambat, tidak ada malam yang terkunci: setiap transaksi booking

@@ -21,16 +21,13 @@ import { fill, getDict } from "@/content/dict";
 import { localePath, type Locale } from "@/content/i18n";
 import Emph from "../Emph";
 import StorePhoto from "../StorePhoto";
-import DemoQR from "./DemoQR";
 import { openDokuCheckout } from "./dokuCheckout";
 import QrisCode from "./QrisCode";
 import MethodMark from "./MethodMark";
 import MessagePreview from "./MessagePreview";
-import { DEMO } from "@/lib/booking/config";
 import { cancelBooking, changePaymentMethod, checkPayment } from "@/lib/booking/api";
-import { useBooking, useBookings, useNow, useRooms, useSettings } from "@/lib/booking/hooks";
+import { useBooking, useNow, useRooms, useSettings } from "@/lib/booking/hooks";
 import { GUEST_GROUPS, METHODS, isCheckoutLink, methodInfo } from "@/lib/booking/payments";
-import { effectiveStatus } from "@/lib/booking/occupancy";
 import { fmtDate, fmtDateTime, formatPhone, idr } from "@/lib/booking/format";
 import type { Booking, BookingStatus } from "@/lib/booking/types";
 
@@ -55,7 +52,6 @@ export default function OrderView({ locale, code }: { locale: Locale; code: stri
   const t = getDict(locale);
   const o = t.order;
   const booking = useBooking(code);
-  const all = useBookings();
   const now = useNow(1000);
 
   if (booking === undefined) {
@@ -80,27 +76,6 @@ export default function OrderView({ locale, code }: { locale: Locale; code: stri
             <span>{t.common.bookNow}</span>
           </Link>
         </div>
-        {DEMO && all.length ? (
-          <div className="sv-order-recent">
-            <h2 className="sv-label">{o.recentTitle}</h2>
-            <ul>
-              {[...all]
-                .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-                .slice(0, 3)
-                .map((b) => (
-                  <li key={b.code}>
-                    <Link href={localePath(locale, `booking/${b.code}`)}>
-                      <strong className="tnum">{b.code}</strong>
-                      <span className="tnum">
-                        {fmtDate(b.checkIn, locale, "short")} → {fmtDate(b.checkOut, locale, "short")}
-                      </span>
-                      <span>{o.status[effectiveStatus(b, now)]}</span>
-                    </Link>
-                  </li>
-                ))}
-            </ul>
-          </div>
-        ) : null}
       </div>
     );
   }
@@ -351,8 +326,7 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
                 ) : method.group === "qris" ? (
                   <>
                     <p className="sv-pay-card-title">{o.qrisTitle}</p>
-                    {/* The prototype keeps its labelled placeholder; the live site draws DOKU's QRIS string. */}
-                    {DEMO ? <DemoQR seed={booking.payment.reference} label={o.qrisTitle} /> : <QrisCode value={booking.payment.reference} label={o.qrisTitle} />}
+                    <QrisCode value={booking.payment.reference} label={o.qrisTitle} />
                     <ol className="sv-pay-steps">
                       {o.qrisSteps.map((s) => (
                         <li key={s}>{s}</li>
@@ -397,7 +371,6 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
                     <p className="sv-pay-note">{o.cardNote}</p>
                   </>
                 )}
-                {DEMO ? <p className="sv-bk-demo">{o.demoRef}</p> : null}
               </div>
 
               <div className="sv-pay-card-actions">
