@@ -208,6 +208,14 @@ export const saveRoom = (room: Room) => save(`/api/admin/rooms/${enc(room.unit)}
 /** Alt text for a photograph. */
 export const saveMedia = (src: string, meta: MediaMeta) => save("/api/admin/media", "PUT", { src, meta });
 
+/** Permanently removes an uploaded photo, if no room or content still uses it. */
+export async function deleteMedia(src: string): Promise<{ ok: boolean; inUse?: boolean }> {
+  const r = await fetch(`/api/admin/media?src=${encodeURIComponent(src)}`, { method: "DELETE" });
+  const data = (await r.json().catch(() => ({}))) as { ok?: boolean; inUse?: boolean };
+  await refreshAll();
+  return { ok: r.ok && !!data.ok, inUse: data.inUse };
+}
+
 /** A new room starts empty and NOT for sale online. */
 export async function createRoom(name: string): Promise<Room> {
   const r = await send<Room>("/api/admin/rooms", "POST", { name });

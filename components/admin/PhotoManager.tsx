@@ -1,13 +1,15 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { ArrowLeft, ArrowRight, ImagePlus, LoaderCircle, Star, Trash2, Upload, X } from "lucide-react";
 import { photos as library } from "@/content/site";
 import StorePhoto from "../StorePhoto";
-import { Dialog, toast } from "./ui";
-import { saveMedia } from "@/lib/booking/api";
+import { ConfirmDelete, Dialog, toast } from "./ui";
+import { deleteMedia, saveMedia } from "@/lib/booking/api";
 import { useMediaMeta } from "@/lib/booking/hooks";
 import { isUpload, putUpload, type UploadError } from "@/lib/booking/uploads";
+import { getJSON } from "@/lib/booking/client";
+import type { MediaMeta } from "@/lib/booking/types";
 
 /**
  * The photographs of one room or one content item: upload, pick from what the
@@ -53,6 +55,17 @@ export default function PhotoManager({
   const [picker, setPicker] = useState(false);
   const [detail, setDetail] = useState<string | null>(null);
   const [alt, setAlt] = useState({ id: "", en: "" });
+  const [uploaded, setUploaded] = useState<Record<string, MediaMeta>>({});
+  const [deleting, setDeleting] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!picker) return;
+    let active = true;
+    void getJSON<Record<string, MediaMeta>>("/api/admin/media?uploads=1")
+      .then((result) => { if (active && result) setUploaded(result); })
+      .catch(() => { if (active) toast("Daftar foto unggahan tidak dapat dimuat"); });
+    return () => { active = false; };
+  }, [picker]);
 
   const altFor = (src: string) => (isUpload(src) ? media[src]?.alt.id || media[src]?.name || "Foto unggahan" : (libraryAlt(src)?.id ?? ""));
 
@@ -67,6 +80,7 @@ export default function PhotoManager({
       if (res.ok) {
         next.push(res.src);
         await saveMedia(res.src, { name: res.name, alt: { id: "", en: "" } });
+        setUploaded((current) => ({ ...current, [res.src]: { name: res.name, alt: { id: "", en: "" } } }));
       } else {
         failed.push(`${res.name}: ${ERRORS[res.error]}`);
       }
@@ -294,30 +308,59 @@ export default function PhotoManager({
       {/* --- Pick from the site's own photographs -------------------------- */}
       <Dialog open={picker} onClose={() => setPicker(false)} title="Pilih dari galeri situs" wide>
         <ul className="ad-picker">
-          {LIBRARY.map((p) => {
+          {[...LIBRARY.map((p) => ({ src: p.src, alt: p.alt.id, label: p.alt.id })), ...Object.entries(uploaded).map(([src, meta]) => ({
+            src,
+            alt: meta.alt.id || meta.alt.en || meta.name || "Foto unggahan",
+            label: meta.alt.id || meta.alt.en || meta.name || "Foto unggahan",
+          }))].map((p) => {
             const used = photos.includes(p.src);
             return (
               <li key={p.src}>
-                <button
-                  type="button"
-                  className="ad-picker-item"
-                  data-used={used ? "true" : undefined}
-                  disabled={used}
-                  onClick={() => {
-                    onChange([...photos, p.src]);
-                    toast("Foto ditambahkan");
-                  }}
-                >
-                  <span className="ad-photo">
-                    <StorePhoto src={p.src} alt="" sizes="140px" />
-                  </span>
-                  <small>{used ? "Sudah dipakai" : p.alt.id}</small>
-                </button>
+                <div className="ad-picker-card">
+                  <button
+                    type="button"
+                    className="ad-picker-item"
+                    data-used={used ? "true" : undefined}
+                    disabled={used}
+                    onClick={() => {
+                      onChange([...photos, p.src]);
+                      toast("Foto ditambahkan");
+                    }}
+                  >
+                    <span className="ad-photo">
+                      <StorePhoto src={p.src} alt="" sizes="140px" />
+                    </span>
+                    <small>{used ? "Sudah dipakai" : p.label}</small>
+                  </button>
+                  {isUpload(p.src) ? (
+                    <button type="button" className="ad-picker-delete" onClick={() => setDeleting(p.src)} aria-label={`Hapus permanen ${p.label}`} title="Hapus foto">
+                      <Trash2 size={15} aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
               </li>
             );
           })}
         </ul>
       </Dialog>
+      <ConfirmDelete
+        open={!!deleting}
+        title="Hapus foto unggahan?"
+        onCancel={() => setDeleting(null)}
+        onConfirm={async () => {
+          if (!deleting) return;
+          const result = await deleteMedia(deleting);
+          if (!result.ok) {
+            toast(result.inUse ? "Foto masih dipakai di kamar atau konten. Hapus dari sana dulu." : "Foto gagal dihapus.");
+            return;
+          }
+          setUploaded((current) => { const next = { ...current }; delete next[deleting]; return next; });
+          toast("Foto dan file unggahan dihapus permanen");
+          setDeleting(null);
+        }}
+      >
+        File foto akan dihapus permanen dan tidak dapat dipulihkan. Foto yang masih dipakai di kamar atau konten tidak bisa dihapus.
+      </ConfirmDelete>
     </div>
   );
 }

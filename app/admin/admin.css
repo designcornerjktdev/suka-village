@@ -915,6 +915,15 @@
 .ad-picker-item:hover .ad-photo { box-shadow: 0 0 0 2px var(--ad-brand); }
 .ad-picker-item[data-used="true"] { opacity: 0.45; cursor: default; }
 .ad-picker-item[data-used="true"]:hover .ad-photo { box-shadow: none; }
+.ad-picker-card { position: relative; }
+.ad-picker-delete {
+  position: absolute; top: 0.4rem; right: 0.4rem; z-index: 1;
+  display: grid; place-items: center; width: 2rem; height: 2rem;
+  border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.96);
+  color: var(--ad-danger); box-shadow: 0 2px 8px rgba(20, 34, 27, 0.2); cursor: pointer;
+}
+.ad-picker-delete:hover { background: var(--ad-danger-soft); }
+.ad-picker-delete:focus-visible { outline: 2px solid var(--ad-brand); outline-offset: 2px; }
 
 /* --- Settings -------------------------------------------------------------- */
 

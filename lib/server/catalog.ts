@@ -199,6 +199,31 @@ export async function readMedia(): Promise<Record<string, MediaMeta>> {
   return Object.fromEntries((await db.media.findMany()).map((m) => [m.src, { name: m.name, alt: m.alt as MediaMeta["alt"] }]));
 }
 
+/** Uploaded photographs are the media records backed by files in /uploads. */
+export async function readUploadedMedia(): Promise<Record<string, MediaMeta>> {
+  const rows = await db.media.findMany({ where: { src: { startsWith: "/uploads/" } } });
+  return Object.fromEntries(rows.map((m) => [m.src, { name: m.name, alt: m.alt as MediaMeta["alt"] }]));
+}
+
+/** Refuse deleting an upload while any room or content item still references it. */
+export async function deleteUploadedMedia(src: string): Promise<{ ok: true } | { ok: false; inUse: true }> {
+  const [rooms, items] = await Promise.all([
+    db.room.findMany({ select: { photos: true } }),
+    db.contentItem.findMany({ select: { data: true } }),
+  ]);
+  const referenced = rooms.some((room) => (room.photos as string[]).includes(src)) || items.some((row) => {
+    const data = row.data as { photos?: unknown };
+    return Array.isArray(data.photos) && data.photos.includes(src);
+  });
+  if (referenced) return { ok: false, inUse: true };
+
+  await db.media.deleteMany({ where: { src } });
+  const { removeUpload } = await import("./storage");
+  await removeUpload(src);
+  await revalidate("content");
+  return { ok: true };
+}
+
 export async function saveMedia(src: string, meta: MediaMeta) {
   await db.media.upsert({ where: { src }, create: { src, name: meta.name, alt: json(meta.alt) }, update: { name: meta.name, alt: json(meta.alt) } });
   /* Alt text is on the public pages too (rooms and content photographs). */
