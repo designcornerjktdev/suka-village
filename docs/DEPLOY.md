@@ -29,7 +29,6 @@ Jangan pernah meng-commit `.env` atau folder `keys/`.
 | Variabel | Isi |
 |---|---|
 | `DATABASE_URL` | `mysql://USER:PASSWORD@HOST:3306/NAMA_DB` (dari hPanel → Databases; HOST biasanya `localhost` atau alamat yang tertulis di sana). Karakter khusus di password harus di-URL-encode, misalnya `@` jadi `%40` |
-| `SESSION_SECRET` | String acak panjang (cadangan; session admin memakai token acak di database) |
 | `CRON_SECRET` | String acak **minimal 16 karakter**. Kosong = semua cron ditolak |
 | `DOKU_ENV` | `production` (atau `sandbox` untuk staging) |
 | `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY` | Dashboard DOKU → Integration → API Keys |
@@ -46,10 +45,9 @@ Jangan pernah meng-commit `.env` atau folder `keys/`.
 | `UPLOAD_DIR` | Folder foto upload, **di luar folder aplikasi** (misalnya `/home/<user>/suka-uploads`), supaya tidak terhapus saat deploy ulang |
 | `SITE_URL` | `https://sukavillage.com`. **Isi paling akhir** (SEO.md §1): selama kosong semua halaman `noindex` |
 
-### Membuat `SESSION_SECRET` dan `CRON_SECRET`
+### Membuat `CRON_SECRET`
 
-Di Git Bash (Windows) atau terminal server, jalankan dua kali, sekali untuk
-tiap variabel (keduanya harus berbeda):
+Di Git Bash (Windows) atau terminal server, jalankan:
 
 ```bash
 openssl rand -hex 32
