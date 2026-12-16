@@ -341,6 +341,20 @@
 .ad-body .sv-input input[type="number"] { font-variant-numeric: tabular-nums; }
 .ad-body .sv-input[data-invalid="true"] input { border-color: var(--ad-danger); }
 
+/* A password with its show/hide button inside the field's right edge. */
+.ad-password { position: relative; }
+.ad-body .sv-input .ad-password input { padding-right: calc(var(--ad-ctl) + 0.25rem); }
+.ad-password input::-ms-reveal { display: none; } /* Edge draws its own eye */
+.ad-password button {
+  --ad-icon: 18px;
+  position: absolute; top: 0; right: 0;
+  display: grid; place-items: center;
+  width: var(--ad-ctl); height: 100%; padding: 0;
+  border: 0; border-radius: var(--ad-r-sm); background: transparent; color: var(--ad-ink-3);
+  cursor: pointer;
+}
+.ad-password button:hover { color: var(--ad-ink); }
+
 .ad-search { position: relative; display: flex; flex: 1 1 16rem; align-items: center; }
 .ad-search > .lucide { position: absolute; left: 0.75rem; color: var(--ad-ink-3); pointer-events: none; }
 .ad-search input { padding-left: 2.25rem; }

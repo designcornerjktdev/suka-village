@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { LoaderCircle } from "lucide-react";
 import Logo from "../Logo";
+import PasswordInput from "./PasswordInput";
 import { adminLogin } from "@/lib/booking/api";
 
 /**
@@ -50,7 +51,7 @@ export default function AdminLogin() {
         </div>
         <div className="sv-input">
           <label htmlFor="ad-pass">Kata sandi</label>
-          <input id="ad-pass" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput id="ad-pass" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </div>
 
         {error ? (

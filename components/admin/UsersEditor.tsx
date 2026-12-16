@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AlertCircle, KeyRound, Plus } from "lucide-react";
+import PasswordInput from "./PasswordInput";
 import { Badge, ConfirmDelete, Empty, PageHeader, RowActions, Sheet, SheetFooter, toast } from "./ui";
 import { useAdminSession } from "@/lib/booking/hooks";
 import {
@@ -200,7 +201,7 @@ function ProfileSheet({ admin, onClose }: { admin: AdminAccount | null; onClose:
         {admin ? null : (
           <div className="sv-input">
             <label htmlFor="u-password">Kata sandi awal</label>
-            <input id="u-password" type="password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
+            <PasswordInput id="u-password" value={form.password} onChange={(e) => set("password", e.target.value)} autoComplete="new-password" />
             <p className="ad-hint">Minimal {MIN_PASSWORD} karakter.</p>
           </div>
         )}
@@ -235,9 +236,8 @@ function ResetSheet({ admin, onClose }: { admin: AdminAccount; onClose: () => vo
       <section className="ad-form-sec">
         <div className="sv-input">
           <label htmlFor="r-password">Kata sandi baru</label>
-          <input
+          <PasswordInput
             id="r-password"
-            type="password"
             value={password}
             onChange={(e) => {
               setError(null);
@@ -279,9 +279,8 @@ function OwnPasswordSheet({ onClose }: { onClose: () => void }) {
       <section className="ad-form-sec">
         <div className="sv-input">
           <label htmlFor="o-current">Kata sandi saat ini</label>
-          <input
+          <PasswordInput
             id="o-current"
-            type="password"
             value={current}
             onChange={(e) => {
               setError(null);
@@ -292,9 +291,8 @@ function OwnPasswordSheet({ onClose }: { onClose: () => void }) {
         </div>
         <div className="sv-input">
           <label htmlFor="o-next">Kata sandi baru</label>
-          <input
+          <PasswordInput
             id="o-next"
-            type="password"
             value={next}
             onChange={(e) => {
               setError(null);
