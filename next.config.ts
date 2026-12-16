@@ -15,7 +15,18 @@ const movedRooms = [
    a redirect, a file. */
 const hidden = (value: string) => [{ key: "X-Robots-Tag", value }];
 
+/* On every response. HSTS only counts over HTTPS: browsers ignore it on plain
+   HTTP. DOKU's pop-up and the map are pages we frame, so X-Frame-Options
+   (who may frame us) does not touch them. */
+const security = [
+  { key: "Strict-Transport-Security", value: "max-age=31536000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   /* Shared build hosts (Hostinger) report dozens of CPUs but cap threads per
      account; one worker per CPU exhausts that cap and the build aborts with
      "OS can't spawn worker thread". A few workers is plenty for this site. */
@@ -34,6 +45,7 @@ const nextConfig: NextConfig = {
   },
   headers() {
     return [
+      { source: "/:path*", headers: security },
       { source: "/admin/:path*", headers: hidden("noindex, nofollow") },
       /* Order status and booking lookup. /[lang]/booking itself stays open. */
       { source: "/:lang(id|en)/booking/:rest+", headers: hidden("noindex") },
