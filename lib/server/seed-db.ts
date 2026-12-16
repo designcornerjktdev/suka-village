@@ -49,9 +49,10 @@ export async function seedDatabase(db: PrismaClient) {
   }
 
   /* Switched off until they work (docs/open-questions.md): GoPay is in neither
-     DOKU's SNAP Direct API nor Checkout; OVO and ShopeePay through Checkout
-     fail on DOKU's side in the sandbox (OVO: 500 on emoney-ovo, ShopeePay: a
-     blank page). The admin can switch them on in Pengaturan. */
+     DOKU's SNAP Direct API nor Checkout; an OVO payment
+     through Checkout does not succeed in the sandbox yet. ShopeePay works
+     since Dec 2026 but also starts off. The admin can switch them on in
+     Pengaturan. */
   const settings = seedSettings();
   settings.methods.ovo = false;
   settings.methods.gopay = false;

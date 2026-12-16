@@ -9,23 +9,22 @@ Diperbarui: 16 Desember 2026.
 
 ## Ke DOKU (support)
 
-1. **Merchant BIN VA untuk produksi.** Berapa Merchant BIN BCA, BNI, BRI, dan
-   Mandiri di akun produksi? (Nilai sandbox ada di "Sudah terjawab".)
-2. **OVO dan ShopeePay lewat Checkout gagal di sandbox** (19 Nov 2026).
-   OVO: halaman DOKU memanggil `POST .../checkout/v1/payment/<token>/emoney-ovo`
-   dan mendapat 500, lalu "Unknown Error" (nomor dari simulator, status
-   Active). ShopeePay: halaman terbuka lalu putih kosong. Keduanya dimatikan
-   di Pengaturan sampai ada jawaban.
+1. **Merchant BIN VA untuk produksi.** Akun produksi sudah ada; tinggal minta
+   Merchant BIN BCA, BNI, BRI, dan Mandiri saat setup. Tidak menghalangi
+   pekerjaan lain. (Nilai sandbox ada di "Sudah terjawab".)
+2. **Pembayaran OVO belum bisa sukses di sandbox** (16 Des 2026). Halaman
+   Checkout OVO sudah terbuka, tetapi pembayarannya belum berhasil; diduga
+   masalah di sisi DOKU. Rencana: dites di produksi dengan nominal kecil.
+   OVO tetap mati di Pengaturan sampai tes itu berhasil.
 3. **Signature notifikasi SNAP (VA).** Kami memverifikasi token Bearer yang
    kami terbitkan sendiri. Apakah `X-SIGNATURE` pada notifikasi juga harus
    diverifikasi, dan string apa yang ditandatangani?
 
 ## Ke owner Suka Village
 
-4. **Refund dan pembatalan.** Booking yang ditolak admin, dibatalkan setelah
-   bayar, atau dibayar setelah kedaluwarsa ditandai "perlu refund". Refund
-   dilakukan manual di dashboard DOKU. Siapa yang mengerjakan, dan berapa lama
-   janjinya ke tamu? Isi juga kebijakan pembatalan di Pengaturan.
+4. **Kebijakan pembatalan.** Refund dikerjakan manual (diputuskan 16 Des
+   2026). Yang masih perlu dari owner: teks kebijakan pembatalan untuk
+   Pengaturan, termasuk berapa lama refund sampai ke tamu.
 
 ## Ke Reza (desainer)
 
@@ -75,6 +74,11 @@ dikosongkan:
 - **Cek status VA:** DOKU sandbox tidak mengirim `paymentFlagStatus`, melainkan
   `paymentFlagReason` "Success" dengan jumlah yang dibayar. Kode menerima
   keduanya (18 Nov 2026).
+- **Refund:** manual di dashboard DOKU (16 Des 2026). Booking yang ditolak
+  admin, dibatalkan setelah bayar, atau dibayar setelah kedaluwarsa ditandai
+  "perlu refund" di admin.
+- **ShopeePay lewat Checkout:** sudah bisa (16 Des 2026). Seed mematikannya,
+  jadi nyalakan di Admin → Pengaturan.
 - **OVO tanpa account binding:** bisa lewat Checkout, jadi tidak perlu layar
   binding. Masih terhalang nomor 2.
 - **GoPay:** tidak tersedia di SNAP Direct API maupun Checkout, jadi tidak
