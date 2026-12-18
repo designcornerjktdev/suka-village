@@ -48,39 +48,43 @@ Lalu lihat di lebar HP (390px) dan desktop (1440px).
 ## Environment
 
 Semua variabel ada di `.env.example` (salin ke `.env`) dan dijelaskan di
-[docs/DEPLOY.md](docs/DEPLOY.md) §2: database, DOKU, SMTP, folder upload, cron.
+[docs/DEPLOY.md](docs/DEPLOY.md) §3: database, DOKU, SMTP, folder upload, cron.
 Tidak ada secret di repo ini; `.env` dan `keys/` tidak di-commit.
 
 `SITE_URL` tetap saklar SEO: **isi hanya di produksi, dan paling akhir.**
 Selama kosong, semua halaman `noindex` dan robots.txt menolak crawler. Detail
-di [docs/SEO.md](docs/SEO.md) §1.
+di [docs/DEPLOY.md](docs/DEPLOY.md) §10.
 
 ## Menjalankan dengan backend (lokal)
 
 ```bash
-docker compose up -d          # MariaDB 10.11 di port 3307 (suka + suka_test), sama dengan Hostinger
+docker compose up -d          # MariaDB 10.11 di port 3307 (suka + suka_test), sama dengan produksi
 cp .env.example .env          # lalu isi DOKU_* dan CRON_SECRET
 npm ci
 npx prisma migrate dev        # tabel
 npm run db:seed               # kamar, konten, pengaturan, admin pertama (kata sandi tampil sekali)
 npm run dev
-npm test                      # test backend (vitest, database suka_test)
 npm run doku:check -- va_bni  # cek koneksi sandbox DOKU
 ```
 
+Test (butuh database test yang sudah dimigrasi): [docs/TESTING.md](docs/TESTING.md).
+
 ## Dokumen, urutan baca
+
+Ini satu-satunya daftar dokumen; file lain menautkan ke sini.
 
 | File | Isi |
 |---|---|
-| [docs/HANDOFF.md](docs/HANDOFF.md) | Status proyek, aturan yang selalu berlaku, riwayat revisi, peta kode. **Baca dulu.** |
+| [docs/DESIGN.md](docs/DESIGN.md) | Aturan desain dan keputusan tampilan yang perlu dijaga. **Baca dulu** sebelum mengubah tampilan. |
+| [docs/TECHNICAL-HANDOVER.md](docs/TECHNICAL-HANDOVER.md) | Serah terima teknis: teknologi, arsitektur, peta kode, akun dan akses. |
 | [docs/PRODUCT.md](docs/PRODUCT.md) | Brief klien yang mengikat, aturan desain, identitas brand. |
-| [docs/BOOKING.md](docs/BOOKING.md) | Kontrak backend: model data, status booking, endpoint, payment, email, akses admin, checklist go-live (§10). |
-| [docs/DEPLOY.md](docs/DEPLOY.md) | Memasang di VPS (atau Hostinger Web App) dengan MySQL/MariaDB: env, database, build, cron, DOKU, email, backup. |
+| [docs/BACKEND.md](docs/BACKEND.md) | Kontrak backend: model data, status booking, endpoint, payment, email, akses admin. |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Checklist go-live (§1) dan cara memasang di VPS (AlmaLinux, MariaDB, PM2, Nginx): env, database, build, cron, DOKU, email, backup, SEO dan langkah setelah live. |
+| [docs/TESTING.md](docs/TESTING.md) | Test otomatis (278), cakupannya, checklist uji manual. |
 | [docs/REFUND.md](docs/REFUND.md) | Panduan admin untuk refund lewat transfer manual. |
-| [docs/open-questions.md](docs/open-questions.md) | Pertanyaan yang masih menunggu DOKU, owner, dan desainer. |
-| [docs/superpowers/](docs/superpowers/) | Desain dan rencana implementasi backend. |
 | [docs/REPLACE.md](docs/REPLACE.md) | Data yang masih menunggu owner (harga, kebijakan, foto, dll.). Tidak boleh live sebelum terisi. |
-| [docs/SEO.md](docs/SEO.md) | SEO, saklar `SITE_URL`, hasil Lighthouse. |
+| [docs/open-questions.md](docs/open-questions.md) | Pertanyaan yang masih menunggu DOKU dan owner. |
+| [docs/superpowers/](docs/superpowers/) | Spec dan catatan keputusan backend. |
 | [AGENTS.md](AGENTS.md) | Next.js 16 berbeda dari versi lama. Baca `node_modules/next/dist/docs/` sebelum memakai API yang belum dikenal. |
 
 Information architecture (sitemap website dan CMS, inventaris halaman, alur
@@ -89,21 +93,12 @@ source code ini.
 
 ## Teknologi
 
-Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4,
-react-day-picker (kalender), lucide-react (ikon).
-
-| Di mana | Apa |
-|---|---|
-| `content/site.ts` | Fakta dan foto: kamar, fasilitas, pengalaman, acara, Jelajah, galeri, alamat. |
-| `content/dict.ts` | Semua teks situs, Indonesia dan Inggris. |
-| `app/[lang]/` | Halaman publik. `app/admin/` untuk CMS. |
-| `app/globals.css` | Gaya situs publik. `app/admin/admin.css` untuk admin. |
-| `components/` | Komponen situs. `components/booking/` dan `components/admin/` untuk booking dan CMS. |
-| `lib/booking/` | Sisi klien booking dan CMS: `api.ts` (tulis) dan `hooks.ts` (baca) memanggil API. Backend di `lib/server/`. |
-| `public/photos/` | Foto properti dari owner, sisi terpanjang 1800px. |
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, Prisma dengan
+MariaDB/MySQL, DOKU. Rincian, arsitektur, dan peta kode:
+[docs/TECHNICAL-HANDOVER.md](docs/TECHNICAL-HANDOVER.md).
 
 ## Perubahan tampilan
 
-Desain dijaga oleh aturan di docs/HANDOFF.md ("Aturan yang selalu berlaku") dan
+Desain dijaga oleh aturan di docs/DESIGN.md dan
 docs/PRODUCT.md. Untuk perubahan tampilan, libatkan desainer (Reza) dan kirim link
 preview deploy supaya tampilannya bisa dicek sebelum live.

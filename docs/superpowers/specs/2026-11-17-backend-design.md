@@ -1,8 +1,12 @@
 # Desain Backend Suka Village
 
+> **Pembaruan Desember 2026:** hosting final adalah **VPS AlmaLinux** dengan
+> MariaDB, PM2, dan Nginx (DEPLOY.md). Bagian tentang Hostinger di bawah
+> adalah catatan saat rancangan dibuat.
+
 > **Pembaruan 17 Nov 2026:** keputusan akhir hosting adalah **Hostinger Web
 > App dengan MySQL (MariaDB 10.11)**. Postgres dipakai selama pengembangan,
-> lalu dipindah (rencana `plans/2026-11-17-mysql-hostinger.md`): kolom teks
+> lalu dipindah (rencananya ada di riwayat git): kolom teks
 > panjang `@db.Text`, transaksi READ COMMITTED + retry deadlock
 > (`lib/server/tx.ts`), dan build yang tetap jalan tanpa akses database.
 
@@ -15,13 +19,13 @@ masih di `localStorage` lewat mock store. Backend menggantikan mock itu dengan
 sistem sungguhan supaya tamu bisa memesan dan membayar, dan tim Suka Village
 bisa mengurus booking dan konten.
 
-Kontrak yang mengikat: `lib/booking/types.ts` (model data), docs/BOOKING.md
+Kontrak yang mengikat: `lib/booking/types.ts` (model data), docs/BACKEND.md
 (endpoint, status, aturan server), dan IA Suka Village v1.0.pdf (struktur).
 
 ## 2. Goals, non-goals, anti-goals
 
 **Goals**
-- Semua endpoint di docs/BOOKING.md §2 berjalan. `api.ts` dan `hooks.ts` memanggil
+- Semua endpoint di docs/BACKEND.md §2 berjalan. `api.ts` dan `hooks.ts` memanggil
   endpoint itu, dengan nama fungsi dan bentuk data yang tetap sama.
 - Pembayaran sungguhan lewat **DOKU**: QRIS, VA (BCA, BNI, BRI, Mandiri),
   e-wallet, dan kartu (hosted checkout).
@@ -35,7 +39,7 @@ Kontrak yang mengikat: `lib/booking/types.ts` (model data), docs/BOOKING.md
 - Sinkronisasi dengan booking engine **BookandLink** atau channel manager
   lain. Website berdiri sendiri (keputusan 27 November 2026), dan BookandLink
   rencananya akan dihentikan. Kalau ada tanggal yang terjual di luar website,
-  tanggal itu ditutup manual di Kalender (docs/BOOKING.md §8). Lihat §14.
+  tanggal itu ditutup manual di Kalender (docs/BACKEND.md §8). Lihat §14.
 - WhatsApp otomatis (dibatalkan owner).
 - Refund otomatis. Refund dilakukan manual di dashboard DOKU.
 - Peran admin (owner atau staf).
@@ -57,7 +61,7 @@ Kontrak yang mengikat: `lib/booking/types.ts` (model data), docs/BOOKING.md
 - Hosting final belum pasti. Kandidat termurahnya Hostinger, yang di shared
   hosting **hanya menyediakan MySQL**.
 - Domain: `sukavillage.com`, sudah dibeli di Hostinger.
-- UI tidak boleh berubah tampilannya (docs/HANDOFF.md, aturan desain).
+- UI tidak boleh berubah tampilannya (docs/DESIGN.md, aturan desain).
 
 ## 4. Pendekatan yang dipertimbangkan
 
@@ -99,7 +103,7 @@ Postgres (dev: Docker; staging: Neon/Supabase sebagai DB saja)
 
 ## 6. Data
 
-Tabel (Prisma), mengikuti saran docs/BOOKING.md §1:
+Tabel (Prisma), mengikuti saran docs/BACKEND.md §1:
 
 `bookings`, `booking_units`, `booking_nights`, `payments`, `notifications`,
 `booking_events`, `blocks`, `rooms`, `rates`, `seasons`, `promos`, `settings`
@@ -131,7 +135,7 @@ lewat `prisma db seed`. Data booking contoh tidak ikut.
 
 ## 7. Endpoint
 
-Semua endpoint di docs/BOOKING.md §2 dibuat apa adanya. Tambahan yang khusus untuk
+Semua endpoint di docs/BACKEND.md §2 dibuat apa adanya. Tambahan yang khusus untuk
 DOKU dan cron:
 
 | Endpoint | Fungsi |
@@ -256,5 +260,5 @@ Sisa di kode, tidak aktif dan aman dibiarkan:
   dipakai.
 
 Kalau kelak kamar dijual lagi di platform lain, tanggalnya ditutup manual di
-Kalender (docs/BOOKING.md §8), atau channel manager baru disambungkan lewat
+Kalender (docs/BACKEND.md §8), atau channel manager baru disambungkan lewat
 titik yang sama.

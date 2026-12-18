@@ -1,4 +1,4 @@
-# Local database, the same engine as Hostinger Web/Cloud hosting (MariaDB).
+# Local database, the same engine as production (MariaDB 10.11 on the VPS).
 # Host port 3307 (3306 is often taken by a local MySQL/XAMPP).
 services:
   db:

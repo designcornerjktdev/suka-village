@@ -8,8 +8,9 @@ web
 
 ## Stack
 
-Next.js 16 (App Router) + TypeScript, Tailwind CSS v4. Chosen by the owner at project setup.
-No deploy target has been decided yet.
+Next.js 16 (App Router) + TypeScript, Tailwind CSS v4, chosen by the owner at project setup.
+Backend (November 2026): MariaDB through Prisma, DOKU payments, email by SMTP. Production runs on
+a VPS (decided December 2026). Details: TECHNICAL-HANDOVER.md.
 
 ## Users
 
@@ -37,12 +38,13 @@ Suka Village is a **farm stay** — the owner's own Airbnb listing categorises i
 farm stay", not a villa — set in a working garden in Sukalarang, Sukabumi. Three separate
 lodgings, a public restaurant, and a programme of things to do share one compound.
 
-The landing page exists to take a stranger who has just heard of the place — usually via
-Instagram or TikTok — and give them enough certainty to open a WhatsApp conversation.
+The site exists to take a stranger who has just heard of the place, usually via Instagram or
+TikTok, and give them enough certainty to book and pay for a stay on the site itself.
 
-Success is a WhatsApp message from someone who already understands what they are booking.
-A message that begins "ini di mana ya? muat berapa orang? ngapain aja di sana?" is a page that
-failed.
+Success is a paid booking from someone who already understands what they are booking, which the
+admin can confirm without a single question. WhatsApp stays for questions and for events, which
+are quoted rather than booked. A WhatsApp message that begins "ini di mana ya? muat berapa orang?
+ngapain aja di sana?" is a page that failed.
 
 ## Positioning
 
@@ -59,11 +61,14 @@ also full of things to do.
 
 ## Operating Context
 
-- Reservations run through WhatsApp today: `wa.me/6287726100010`.
+- Before this site, reservations ran through WhatsApp (`wa.me/6287726100010`). The site now
+  takes bookings and payment itself; WhatsApp remains the contact for questions. The number the
+  site uses comes from Admin → Pengaturan.
 - The three units are listed individually on Airbnb, and the property is on Booking.com. The
-  owner has chosen **not** to surface those on this page for now.
+  owner has chosen **not** to surface those on the site. The site is not connected to them or to
+  a channel manager; BookandLink is to be stopped (decision of 27 November 2026).
 - Discovery is social-first. Instagram (@sukavillage, verified, ~6.2k followers) and TikTok carry
-  the property's reach; the landing page receives traffic that already has some warmth.
+  the property's reach; the site receives traffic that already has some warmth.
 - Instagram highlights indicate recurring programming — **SV Harvest Day**, SV Promo, Ramadan
   Menu, SV Spot, Resto Info. Harvest Day is consistent with the farm-stay category and with the
   restaurant sourcing from the property's own garden.
@@ -95,10 +100,10 @@ the owner settles it (REPLACE.md #7).
 **Facilities, experiences and events — from the owner's brief:**
 
 - Facilities: swimming pool · dining · meeting room · playground · shop (*"kalau ada"*, hidden
-  until confirmed)
+  until confirmed) · Padel Court and Equestrian House ("Segera hadir", MoM 26 October 2026)
 - Experience: Garden & Harvest · Farm · ATV · BBQ Party · A Little Something to Take Home
 - Event: Corporate · Family Gathering
-- Explore: Situ Gunung · Gunung Padang
+- Explore: Situ Gunung · Gunung Padang · Bukit Sabak
 
 The Airbnb listing's fishing pond, jogging track and bicycle track are not in the brief and are
 no longer on the site. This inventory is the product's centre of gravity, not a footnote. A page
@@ -108,7 +113,8 @@ that presents Suka Village as lodging with amenities has misread it.
 
 - **Built-in booking, decided by the owner.** Guests book and pay on the site without an
   account: dates, rooms (several for a group), name + email + WhatsApp number (all required),
-  then a payment method (QRIS, virtual account, e-wallet, card through an Indonesian gateway).
+  then a payment method (QRIS, virtual account, e-wallet, card, through DOKU). Every price and
+  total says "Termasuk pajak". Refunds are paid by manual bank transfer (REFUND.md).
 - **Money first, then a person.** After the guest pays, the booking is *waiting for
   confirmation*: an admin accepts or rejects it, and only then is it a stay. The guest's page
   says so plainly (a three step tracker: made, paid, confirmed) and says the answer comes by
@@ -124,11 +130,11 @@ that presents Suka Village as lodging with amenities has misread it.
   bookings (no dashboard): accept or reject, manual bookings, the manual calendar, rooms (added,
   removed, and their facts, description, photographs, rates and rules), page content in ID/EN
   with photo upload where items can be added, removed and ordered, payment methods, email
-  templates and the cancellation policy. The flow and the admin exist as a working prototype on
-  demo data; BOOKING.md is the developer handoff.
-- **Prices come only from the admin.** The booking flow needs them, so the prototype runs on
-  example rates labelled "harga contoh" wherever they appear; the owner enters real ones before
-  launch. Room pages still show no price. A "start from 1,5jt/night" figure circulates on
+  templates and the cancellation policy, plus promo codes and admin users. Built and connected
+  to the backend; how it works is in BACKEND.md.
+- **Prices come only from the admin.** A room cannot be booked until the owner enters its rates
+  and switches it on in Kamar & harga; no rate is invented to fill the gap. Room pages show no
+  price. A "start from 1,5jt/night" figure circulates on
   third-party TikTok posts; it is **not owner-confirmed** and must not be used.
 - **Client brief, binding (revised October 2026, four times; latest 21 October):** clean and square on a white
   page, coloured from the brand guideline's "Calm Garden" palette so it is not monotone. The home
@@ -218,8 +224,8 @@ fish ponds. None of its facts belong to Suka Village.
 
 ## Product Principles
 
-1. **Sell the day, not the room.** The compound's programme — ATV, fishing, animals, tracks,
-   garden, kitchen — is the offer. Lodging is where the day sleeps.
+1. **Sell the day, not the room.** The compound's programme (the garden and its harvest, the
+   farm animals, ATV, BBQ, the pool, the kitchen) is the offer. Lodging is where the day sleeps.
 2. **Answer before asking.** Every question the organiser would otherwise have to ask on
    WhatsApp — where, how many, what does everyone do — is answered on the page first.
 3. **One clear way to book.** "Pesan sekarang" leads into one booking flow on every route;
@@ -229,13 +235,14 @@ fish ponds. None of its facts belong to Suka Village.
    area. The page's structure should make that legible without explanation.
 5. **Never invent a number.** Rates, capacities beyond those confirmed here, ratings, and review
    counts are either sourced from the owner or absent.
-6. **The backend is swappable.** The booking flow and admin talk to the data only through
-   `lib/booking/api.ts` and `lib/booking/hooks.ts`. No shortcut may bypass them.
+6. **One way to the data.** The booking flow and admin reach the backend only through
+   `lib/booking/api.ts` and `lib/booking/hooks.ts`, and the server (`lib/server/`) is the
+   authority on prices, availability and status. No shortcut may bypass them.
 
 ## Accessibility & Inclusion
 
 - **Mobile-first is not a preference, it is the scene.** The audience discovers on Instagram and
-  TikTok and converts into WhatsApp. The phone is where this page lives or dies.
+  TikTok and books on the same phone. The phone is where this site lives or dies.
 - **Language:** bilingual, Indonesian and English, decided on the owner's instruction and built.
   Indonesian is the default and the fallback, matching the owner's own material; the visitor's
   `Accept-Language` picks the first route and the locale then lives in the URL (`/id`, `/en`) so

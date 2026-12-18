@@ -8,7 +8,7 @@ import { methodInfo } from "@/lib/booking/payments";
 /**
  * The invoice attached to the "confirmed" email: one A4 page, marked paid.
  * Issuer is what the site already knows (name, address, WhatsApp); no legal
- * entity, tax id or tax rate, since the owner has given none (HANDOFF: never
+ * entity, tax id or tax rate, since the owner has given none (docs/DESIGN.md: never
  * invent figures). The total says "including tax", as everywhere else.
  *
  * Fonts are PDF's built-in Helvetica (the site's heading face), so nothing is

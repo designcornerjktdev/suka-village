@@ -1,27 +1,24 @@
-# Booking & CMS — developer handoff
+# Backend: booking, payments and the admin
 
-The guest booking flow and the admin panel are **built and working as a
-prototype**. Every screen, state and interaction is final; what is missing is
-the backend. Today all data lives in the browser (`localStorage`) through a
-mock store, so the client can click through the whole thing.
-
-Your job is to replace two files and add a backend. No component needs to
-change.
+The guest booking flow and the admin panel are built and connected to the
+backend (November 2026): MariaDB/MySQL through Prisma, DOKU payments, email,
+admin login, uploads to disk and cron. This file is the contract: data model,
+statuses, endpoints, payments, notifications and access. The go-live
+checklist is in DEPLOY.md §1. For the architecture, the code map and accounts, see
+TECHNICAL-HANDOVER.md.
 
 ```
 lib/booking/
-  types.ts          the data model (keep it; it is the contract)
-  api.ts            ← WRITES. Replace each function body with a call to your API.
-  hooks.ts          ← READS. Replace each hook with a fetch + cache (SWR / TanStack Query).
-  store.ts          mock backend in localStorage. Delete when done.
-  seed.ts           demo data. Delete when done (keep seedContent() for the first import).
-  config.ts         DEMO = true. Set to false when the backend is live.
-  pricing.ts        price rules. Move/duplicate to the server; the server is the authority.
-  promo.ts          promo code rules and the discount. Same: the server is the authority.
-  occupancy.ts      night-aware availability rules. Same: the server is the authority.
+  types.ts          the data model (the contract)
+  api.ts            WRITES: calls the API.
+  hooks.ts          READS: fetch + cache (SWR).
+  seed.ts           first import of rooms, content and settings into the database.
+  pricing.ts        price rules, shared with the server; the server is the authority.
+  promo.ts          promo code rules and the discount. Same.
+  occupancy.ts      night-aware availability rules. Same.
   notifications.ts  default EMAIL templates + variable rendering (no WhatsApp).
-  uploads.ts        ← prototype photo storage in IndexedDB. Replace with object storage.
-  payments.ts       payment method catalogue; mockReference() is prototype-only.
+  email.ts          the HTML email design.
+  payments.ts       payment method catalogue.
   format.ts         rupiah, dates, phone normalisation (+62), booking codes.
 ```
 
@@ -333,31 +330,3 @@ The flow collects name, email and a WhatsApp number only — keep it that way.
 Publish a privacy policy and terms (the payment step already links to them in
 copy), use the data only for the booking, set a retention period, and let
 guests ask for deletion.
-
----
-
-## 10. Going live checklist
-
-Status per 17 November 2026: the backend is built (see DEPLOY.md and
-docs/superpowers/). Ticked items are done in code; the rest needs the owner,
-DOKU production, or the hosting.
-
-- [x] Backend implements every endpoint above; `api.ts` / `hooks.ts` call it.
-- [x] `DEMO = false` in `lib/booking/config.ts`; `store.ts`, `simulateGateway`,
-      the demo data in `seed.ts` and the "simulate" panels are gone. (`DemoQR.tsx`
-      stays for a DEMO build; the live site draws the real QR, `QrisCode.tsx`.)
-- [ ] Real rates entered in **Kamar & harga** (the current ones are examples).
-- [ ] Example promo codes deleted in **Promo**; real ones created if wanted.
-- [ ] Cancellation and **refund** policy written in **Pengaturan → Kebijakan
-      & kontak**; a refund procedure agreed for rejected bookings.
-- [ ] Payment gateway live keys, webhook URL registered and verified
-      (DOKU SNAP + Non-SNAP for cards; sandbox VA, DANA, ShopeePay and card
-      checked on 17 Nov 2026; notifications not yet seen from the real sandbox).
-- [ ] Email sender domain verified (SPF/DKIM); templates reviewed.
-- [x] Storage for uploads (the server's disk, `UPLOAD_DIR`; object storage
-      only if the host has no lasting disk); `StorePhoto` uses real URLs.
-- [x] Admin auth on. [ ] Admin accounts created on production (`npm run admin:create`).
-- [ ] Privacy policy and terms pages published.
-- [ ] Last of all: `SITE_URL` set to the real domain on the production
-      deployment. Until then every page is noindex and robots.txt turns
-      crawlers away, which is right for a demo. See SEO.md.

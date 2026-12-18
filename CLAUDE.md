@@ -1,2 +1,2 @@
 @AGENTS.md
-@docs/HANDOFF.md
+@docs/DESIGN.md

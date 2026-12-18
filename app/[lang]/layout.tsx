@@ -48,7 +48,7 @@ export async function generateMetadata({
     ...sitePreview(locale),
     robots: siteRobots,
     /* Search Console's HTML tag method: paste the token into the
-       GOOGLE_SITE_VERIFICATION environment variable (docs/SEO.md). */
+       GOOGLE_SITE_VERIFICATION environment variable (docs/DEPLOY.md §10). */
     verification: process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : undefined,
   };
 }

@@ -1,49 +1,78 @@
 # Deploy ke produksi
 
-Panduan memasang website + backend Suka Village di hosting. Target:
-**Hostinger Business atau Cloud, sebagai Node.js Web App, dengan database
-MySQL dari hPanel** (Hostinger menjalankan MariaDB; keputusan 17 Nov 2026).
-VPS biasa juga bisa dengan langkah yang sama. Paket Single/Premium (tanpa
-Node.js) tidak bisa.
+Panduan memasang website + backend Suka Village di hosting. Target final:
+**VPS AlmaLinux dengan Node.js, MariaDB, PM2, dan Nginx** (keputusan
+Desember 2026).
 
-Urutan go-live yang lengkap (termasuk data dari owner) ada di
-[BOOKING.md §10](BOOKING.md). Pertanyaan yang masih terbuka ada di
+Mulai dari checklist di §1: itu satu-satunya daftar go-live, dokumen lain
+menautkan ke sini. Pertanyaan yang masih terbuka ada di
 [open-questions.md](open-questions.md).
 
-## 1. Yang dibutuhkan
+## 1. Checklist go-live
+
+Status per 18 Desember 2026: kode backend selesai dan 278 test lulus
+(TESTING.md). Yang tersisa butuh server, akun DOKU produksi, atau owner.
+Kerjakan kira-kira berurutan; `SITE_URL` selalu paling akhir.
+
+**Server (developer)**
+- [ ] Server siap dengan HTTPS, aplikasi jalan di PM2 (§4).
+- [ ] Kedua cron terjadwal (§5).
+- [ ] Backup database dan folder upload berjalan, dan pemulihan sudah dicoba (§8).
+- [ ] Akun admin produksi dibuat, akun `admin` bawaan dihapus (§4, Build).
+
+**Pembayaran dan email (developer)**
+- [ ] Kunci DOKU produksi dan kunci RSA terpasang, Merchant BIN VA tiap bank
+      diisi (VA lewat SNAP), Token URL dan Notification URL terdaftar dan
+      terverifikasi (§6).
+- [ ] Domain pengirim email terverifikasi (SPF/DKIM), template email dicek (§7).
+
+**Isi dari owner** (rinci di REPLACE.md)
+- [ ] Harga asli diisi dan kamar dinyalakan di **Kamar & harga**. Setelah
+      seed, kamar belum bisa dipesan sampai langkah ini selesai.
+- [ ] Kode promo contoh (`CONTOH10`, `CABIN200`) dihapus di **Promo**.
+- [ ] Kebijakan pembatalan dan refund ditulis di **Pengaturan → Kebijakan &
+      kontak** (open-questions.md, REFUND.md).
+- [ ] Halaman kebijakan privasi dan syarat terbit (BACKEND.md §9).
+
+**Uji dan buka**
+- [ ] Checklist uji manual di TESTING.md dijalankan di staging, lalu sekali
+      di produksi dengan transaksi kecil sungguhan.
+- [ ] Paling akhir: `SITE_URL` diisi (§10), lalu langkah di §11.
+
+## 2. Yang dibutuhkan
 
 - Node.js **20.9 ke atas** (dikembangkan di Node 22 dan 24).
-- **MariaDB 10.11** (database MySQL bawaan Hostinger; MySQL 8 juga bisa),
-  dengan charset **utf8mb4**. Cek versinya di phpMyAdmin: `SELECT VERSION();`.
-  Lokal, `docker compose up -d` menjalankan MariaDB 10.11 yang sama.
-- **Disk yang permanen** untuk foto upload (`UPLOAD_DIR`). Hostinger dan VPS
-  punya. Vercel tidak (butuh object storage, lihat §8).
+- **MariaDB 10.11** (MySQL 8 juga bisa), dengan charset **utf8mb4**. Cek
+  versinya: `SELECT VERSION();`. Lokal, `docker compose up -d` menjalankan
+  MariaDB 10.11 yang sama.
+- **Disk yang permanen** untuk foto upload (`UPLOAD_DIR`). VPS punya; Vercel
+  tidak (butuh object storage, lihat §9).
 - Domain `sukavillage.com` dengan **akses DNS** (untuk SPF/DKIM email).
 - Akun DOKU produksi: Client ID, Secret Key, VA BIN per bank, QRIS merchant.
 
-## 2. Variabel environment
+## 3. Variabel environment
 
-Salin `.env.example` menjadi `.env` di server (atau isi di panel hosting).
+Salin `.env.example` menjadi `.env` di server.
 Jangan pernah meng-commit `.env` atau folder `keys/`.
 
 | Variabel | Isi |
 |---|---|
-| `DATABASE_URL` | `mysql://USER:PASSWORD@HOST:3306/NAMA_DB` (dari hPanel → Databases; HOST biasanya `localhost` atau alamat yang tertulis di sana). Karakter khusus di password harus di-URL-encode, misalnya `@` jadi `%40` |
+| `DATABASE_URL` | `mysql://USER:PASSWORD@HOST:3306/NAMA_DB` (HOST `localhost` bila MariaDB di VPS yang sama). Karakter khusus di password harus di-URL-encode, misalnya `@` jadi `%40` |
 | `CRON_SECRET` | String acak **minimal 16 karakter**. Kosong = semua cron ditolak |
 | `DOKU_ENV` | `production` (atau `sandbox` untuk staging) |
 | `DOKU_CLIENT_ID`, `DOKU_SECRET_KEY` | Dashboard DOKU → Integration → API Keys |
-| `DOKU_PRIVATE_KEY_PATH` | Path kunci privat RSA merchant, misalnya `./keys/doku-private.pem`. **Hanya untuk SNAP**: bila semua metode lewat Checkout (semua `DOKU_*_CHECKOUT=1`), boleh kosong |
+| `DOKU_PRIVATE_KEY_PATH` | Path kunci privat RSA merchant, misalnya `./keys/doku-private.pem`. **Wajib**, karena VA lewat SNAP. Hanya boleh kosong bila semua metode lewat Checkout |
 | `DOKU_PUBLIC_KEY_PATH` | Path kunci publik **milik DOKU** (disalin dari dashboard). Hanya untuk SNAP, sama seperti di atas |
 | `DOKU_VA_<BANK>` | Kolom **Merchant BIN** di tabel VA dashboard DOKU (misalnya `84923`), **bukan** kolom Partner Service ID atau Prefix Customer No: DOKU menolak keduanya (diuji di sandbox 18 Nov 2026). Bank yang tidak dipakai dibiarkan kosong |
-| `DOKU_VA_CHECKOUT` | `1` (keputusan 19 Nov 2026): VA dibuka lewat DOKU Checkout (Non-SNAP). Tamu tetap memilih bank di situs; nomor VA tampil di pop-up DOKU. Alasannya: notifikasi VA SNAP tidak pernah dikirim DOKU di akun sandbox, sedangkan Non-SNAP terkirim. Kosong = SNAP (nomor VA di halaman pesanan) |
+| `DOKU_VA_CHECKOUT` | **Kosong** (keputusan 18 Des 2026): VA lewat SNAP, nomor VA tampil di halaman pesanan situs. Ini menggantikan keputusan 19 Nov (Checkout): notifikasi VA SNAP dulu tidak sampai karena Token URL belum diisi di dashboard DOKU (§6), bukan karena SNAP-nya. `1` = VA lewat DOKU Checkout (nomor di pop-up DOKU) |
 | `DOKU_QRIS_CHECKOUT` | `1`: QRIS lewat DOKU Checkout (Non-SNAP); kode QR tampil di pop-up DOKU, tanpa perlu merchant/terminal id QRIS. Kosong = QRIS SNAP, yang butuh tiga variabel di bawah |
-| `DOKU_EWALLET_CHECKOUT` | `1`: DANA, ShopeePay, dan OVO lewat DOKU Checkout (pop-up). OVO hanya bisa lewat jalur ini (SNAP butuh account binding); nyalakan di Admin → Pengaturan bila ingin dipakai. GoPay tidak tersedia di Checkout |
-| `DOKU_CARD_CHECKOUT` | `1`: kartu lewat DOKU Checkout (pop-up, notifikasi format Checkout). Kosong = Credit Card Payment Page di tab baru. Kalau 3DS/OTP bank gagal di dalam pop-up, kosongkan |
+| `DOKU_EWALLET_CHECKOUT` | `1`: DANA, ShopeePay, dan OVO lewat DOKU Checkout, **selalu dibuka di tab baru** (bukan pop-up: halaman DANA menolak ditampilkan di dalam pop-up). OVO hanya bisa lewat jalur ini (SNAP butuh account binding); nyalakan di Admin → Pengaturan bila ingin dipakai. GoPay tidak tersedia di Checkout |
+| `DOKU_CARD_CHECKOUT` | **Kosong** (keputusan 18 Des 2026): kartu lewat Credit Card Payment Page DOKU di tab baru. Halaman penuh di tab sendiri lebih aman untuk 3DS/OTP bank daripada pop-up. `1` = kartu lewat DOKU Checkout (pop-up) |
 | `DOKU_QRIS_MERCHANT_ID`, `DOKU_QRIS_TERMINAL_ID`, `DOKU_QRIS_POSTAL_CODE` | Dari DOKU setelah QRIS disetujui, dan kode pos properti |
-| `SMTP_URL` | Misalnya `smtps://resend:API_KEY@smtp.resend.com:465`, atau SMTP email Hostinger. **Wajib di produksi**: tanpa ini email hanya dicatat, tidak terkirim, padahal admin melihatnya "terkirim" |
+| `SMTP_URL` | Misalnya `smtps://resend:API_KEY@smtp.resend.com:465`, atau SMTP provider email lain. **Wajib di produksi**: tanpa ini email hanya dicatat, tidak terkirim, padahal admin melihatnya "terkirim" |
 | `MAIL_FROM` | `Suka Village <reservasi@sukavillage.com>` (dipakai bila alamat pengirim di Pengaturan kosong) |
 | `UPLOAD_DIR` | Folder foto upload, **di luar folder aplikasi** (misalnya `/home/<user>/suka-uploads`), supaya tidak terhapus saat deploy ulang |
-| `SITE_URL` | `https://sukavillage.com`. **Isi paling akhir** (SEO.md §1): selama kosong semua halaman `noindex` |
+| `SITE_URL` | `https://sukavillage.com`. **Isi paling akhir** (§10): selama kosong semua halaman `noindex` |
 
 ### Membuat `CRON_SECRET`
 
@@ -55,7 +84,7 @@ openssl rand -hex 32
 
 Hasilnya 64 karakter acak; tempel ke `.env`. Buat baru untuk produksi,
 jangan memakai nilai dari laptop developer. `CRON_SECRET` yang sama dipakai
-pemanggil cron (§4).
+pemanggil cron (§5).
 
 ### Alamat pengunjung dan rate limit
 
@@ -68,8 +97,8 @@ sesuaikan `clientIp` di `lib/server/http.ts`.
 
 ### Kunci RSA untuk DOKU (SNAP)
 
-Hanya dibutuhkan bila ada metode yang lewat SNAP. Pop-up DOKU Checkout cukup
-memakai `DOKU_CLIENT_ID` dan `DOKU_SECRET_KEY`. Tanpa kunci, permintaan SNAP
+**Wajib di produksi**, karena VA lewat SNAP. (Pop-up DOKU Checkout cukup
+memakai `DOKU_CLIENT_ID` dan `DOKU_SECRET_KEY`.) Tanpa kunci, permintaan SNAP
 gagal dengan pesan `DOKU_PRIVATE_KEY ... (needed for SNAP)` di log.
 
 Kunci di `keys/` di laptop developer adalah kunci **sandbox**. Untuk produksi
@@ -86,15 +115,20 @@ Unggah `keys/doku-public.pem` ke dashboard DOKU produksi sebagai Merchant
 Public Key, dan simpan DOKU Public Key dari dashboard ke
 `keys/doku-server-public.pem`.
 
-## 3. Pasang dan build
+## 4. Pasang dan build
 
-### Database di hPanel
+### Database
 
-1. hPanel → Databases → **Management** → buat database dan user baru
-   (catat nama database, user, password, dan host).
-2. phpMyAdmin → pilih database itu → Operations → Collation:
-   **`utf8mb4_unicode_ci`** (nama tamu bisa memuat huruf non-Latin).
-3. Susun `DATABASE_URL` dari nilai itu (§2).
+Di VPS, sebagai root MariaDB (nama tamu bisa memuat huruf non-Latin, jadi
+wajib utf8mb4):
+
+```sql
+CREATE DATABASE suka CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'suka'@'localhost' IDENTIFIED BY 'PASSWORD_KUAT';
+GRANT ALL PRIVILEGES ON suka.* TO 'suka'@'localhost';
+```
+
+Susun `DATABASE_URL` dari nilai itu (§3).
 
 ### Build
 
@@ -121,29 +155,9 @@ dengan akun itu, buat akun owner di Admin → Pengguna, lalu hapus akun `admin`.
 `npm run admin:create -- <email>` tetap bisa dipakai sebagai cadangan. Setelah seed, **semua kamar belum bisa dipesan** sampai
 owner mengisi harga dan menyalakannya di Admin → Kamar & harga.
 
-### Hostinger Node.js Web App
+### PM2 dan Nginx
 
-Di hPanel → Websites → Node.js (Web App):
-
-- Deploy dari GitHub (branch produksi) atau upload.
-- Node.js versi 22 (atau 20/24).
-- Build command: `npm ci && npx prisma migrate deploy && npm run build`
-  (`migrate deploy` hanya menjalankan migrasi yang belum ada; aman diulang).
-- Start command: `npm start`
-- **Seed dan admin pertama, sekali:** dari Terminal/SSH Hostinger di folder
-  aplikasi: `npm run db:seed` (catat kata sandi admin yang ditampilkan); akun
-  lain dibuat di Admin → Pengguna. Tanpa SSH, jalankan dari laptop dengan `DATABASE_URL`
-  menunjuk ke database Hostinger (aktifkan Remote MySQL untuk IP laptop di
-  hPanel, lalu matikan lagi).
-- Isi semua variabel di §2 pada bagian Environment Variables.
-- Pastikan `UPLOAD_DIR` menunjuk ke folder di home, bukan di folder aplikasi.
-- Batas memori dan proses per paket ada di halaman limits Hostinger; pantau
-  setelah launch.
-
-### VPS (Nginx + PM2)
-
-Produksi memakai VPS AlmaLinux dengan Node.js, MariaDB, PM2, dan Nginx
-(Desember 2026). Setelah langkah Build di atas:
+Setelah langkah Build di atas:
 
 ```bash
 pm2 start npm --name suka-village -- start
@@ -178,14 +192,14 @@ npm ci && npx prisma migrate deploy && npm run build
 pm2 restart suka-village
 ```
 
-## 4. Cron (dua tugas terjadwal)
+## 5. Cron (dua tugas terjadwal)
 
 | Endpoint | Jadwal | Isi |
 |---|---|---|
 | `/api/cron/expire` | **setiap menit** | Mengakhiri hold yang lewat batas bayar, email `expired` |
 | `/api/cron/reminder` | **setiap hari pukul 09.00 WIB** (02.00 UTC) | Email pengingat H-1 untuk booking terkonfirmasi |
 
-Di hPanel → Advanced → Cron Jobs (atau crontab di VPS):
+Di crontab VPS:
 
 ```
 * * * * *   curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" https://sukavillage.com/api/cron/expire > /dev/null
@@ -195,15 +209,15 @@ Di hPanel → Advanced → Cron Jobs (atau crontab di VPS):
 Jadwal di atas untuk server berzona waktu UTC. Bila server memakai
 `Asia/Jakarta` (cek `timedatectl`), reminder ditulis `0 9 * * *`.
 
-Ganti `$CRON_SECRET` dengan nilainya bila panel tidak mendukung variabel.
+Ganti `$CRON_SECRET` dengan nilainya bila crontab tidak membaca variabel itu.
 Kalau cron terlambat, tidak ada malam yang terkunci: setiap transaksi booking
 juga mengakhiri hold yang lewat waktu.
 
-## 5. DOKU produksi
+## 6. DOKU produksi
 
 Di dashboard DOKU produksi:
 
-1. Unggah Merchant Public Key (§2) dan salin DOKU Public Key.
+1. Unggah Merchant Public Key (§3) dan salin DOKU Public Key.
 2. **Token URL**, sekali untuk seluruh akun: Settings → API Keys →
    Pengaturan SNAP → Token URL, lalu Simpan:
    `https://sukavillage.com/authorization/v1/access-token/b2b`
@@ -221,28 +235,31 @@ Di dashboard DOKU produksi:
    Jangan salin dari address bar situs: `/id/api/...` ditolak 404.
 4. Aktifkan hanya metode yang dipakai. Metode yang mati di Admin → Pengaturan
    juga harus mati di DOKU. **GoPay tidak tersedia**, dan OVO tetap mati
-   sampai tes pembayaran di produksi berhasil (open-questions #2). ShopeePay
+   sampai tes pembayaran di produksi berhasil (open-questions.md, OVO). ShopeePay
    sudah bisa; nyalakan di Admin → Pengaturan.
-5. Uji sebelum dibuka ke publik: `npm run doku:check` (menolak berjalan bila
+5. Catatan dari uji sandbox: Merchant BIN VA sandbox adalah BCA 190089,
+   BNI 84923, BRI 139256, Mandiri 861880 (19 Nov 2026). Saat cek status VA,
+   DOKU sandbox mengirim `paymentFlagReason` "Success" (bukan
+   `paymentFlagStatus`) dengan jumlah yang dibayar; kode menerima keduanya.
+6. Uji sebelum dibuka ke publik: `npm run doku:check` (menolak berjalan bila
    `DOKU_ENV=production`, jadi lakukan di staging/sandbox), lalu satu booking
    nyata bernominal kecil dan refund lewat transfer manual ([REFUND.md](REFUND.md)).
 
-## 6. Email
+## 7. Email
 
-- Verifikasi domain di provider (Resend atau email Hostinger) dan pasang
+- Verifikasi domain di provider email (misalnya Resend) dan pasang
   record **SPF** dan **DKIM** di DNS `sukavillage.com` (biasanya juga DMARC).
 - Isi alamat pengirim di Admin → Pengaturan → Kebijakan & kontak.
 - Kirim satu email uji: buat booking manual berstatus dibayar, atau pakai
   "Kirim ulang email" di detail booking. Status pengiriman tercatat di
   detail booking (terkirim/gagal).
 
-## 7. Backup
+## 8. Backup
 
 Yang **wajib** di-backup, minimal harian:
 
-1. **Database** (`mysqldump`, atau Export di phpMyAdmin; Hostinger juga
-   menyimpan backup otomatis sesuai paket), berisi booking, pembayaran,
-   konten, dan pengaturan.
+1. **Database** (`mysqldump`), berisi booking, pembayaran, konten, dan
+   pengaturan.
 2. **Folder `UPLOAD_DIR`**, berisi semua foto yang diunggah admin. Database
    hanya menyimpan alamatnya, jadi tanpa folder ini foto hilang.
 3. **`keys/` dan `.env`**, disimpan terpisah dan aman (berisi rahasia).
@@ -256,14 +273,7 @@ Contoh crontab di VPS:
 
 Uji pemulihan sekali sebelum launch.
 
-## 8. Pindah platform
-
-### Kembali ke PostgreSQL
-
-Skema tetap portabel. Ganti `provider` di `prisma/schema.prisma` ke
-`"postgresql"`, hapus `prisma/migrations/`, buat migrasi `init` baru, dan
-ganti `resetDb()` di `tests/setup.ts` dengan versi `pg_tables` (ada di riwayat
-git). Isolasi READ COMMITTED (`lib/server/tx.ts`) berlaku untuk keduanya.
+## 9. Pindah platform
 
 ### Ke Vercel
 
@@ -272,8 +282,69 @@ Vercel tidak punya disk permanen. Ganti tiga fungsi di
 object storage (misalnya Cloudflare R2), dan jadwalkan cron di `vercel.json`
 (Vercel Cron memanggil dengan GET dan header Bearer `CRON_SECRET`).
 
-## 9. Setelah live
+## 10. SEO
 
-- Isi `SITE_URL` paling akhir dan daftarkan ke Google Search Console (SEO.md).
-- Nonaktifkan link demo `villa-landing-eight.vercel.app`.
-- Pantau log aplikasi untuk `[payments]`, `[mail]`, dan `[channel]`.
+Audit dan implementasi 12 Oktober 2026, diperbarui setelah revisi desain
+15 Oktober: 24 URL publik, ID dan EN. Tabel audit lengkap ada di riwayat git
+`docs/SEO.md`. Skor Lighthouse terakhir: TESTING.md.
+
+### Saklar `SITE_URL`
+
+Mesin pencari hanya diizinkan masuk lewat satu variabel di `.env` server
+produksi, lalu build ulang dan restart:
+
+| Variabel | Isi | Akibat |
+|---|---|---|
+| `SITE_URL` | `https://<domain asli>`, tanpa garis miring di akhir | Halaman publik bisa diindeks. Canonical, hreflang, sitemap, gambar share, dan structured data memakai domain ini |
+| `GOOGLE_SITE_VERIFICATION` | Token dari Search Console (metode "HTML tag") | Menambah meta tag verifikasi. Opsional: verifikasi lewat DNS tidak butuh variabel |
+
+**Tanpa `SITE_URL` situs menyembunyikan diri:** setiap halaman menjawab
+`noindex` (meta tag dan header `X-Robots-Tag`) dan `/robots.txt` berisi
+`Disallow: /`. Ini disengaja sampai launch, supaya tamu tidak menemukan demo
+atau situs yang belum selesai disetel di Google. Isi `SITE_URL` paling
+akhir, setelah semua di §1. Logikanya di `lib/site-url.ts`.
+
+### Letak file SEO
+
+| Apa | File |
+|---|---|
+| Judul dan deskripsi, ID dan EN | `content/dict.ts` → `seo` |
+| Canonical, hreflang, Open Graph, X card, aturan robots | `lib/seo.ts` → `pageMetadata`, `siteRobots` |
+| Default bersama (template judul, base URL, verifikasi) | `app/[lang]/layout.tsx` |
+| Structured data (JSON-LD) | `lib/seo.ts` → `siteGraph`, `roomSchema`, `breadcrumbs`; dirender `components/JsonLd.tsx` |
+| `/sitemap.xml`, `/robots.txt` | `app/sitemap.ts`, `app/robots.ts` |
+| Header `X-Robots-Tag` | `next.config.ts` → `headers()` |
+| Gambar share 1200×630 | `public/og/`, dibuat `node scripts/og-images.mjs` dari `share` di `content/site.ts` |
+
+Menambah halaman publik: tambahkan path-nya ke `PUBLIC_PATHS` di
+`lib/seo.ts` (masuk sitemap), beri entri `seo` di dua bahasa, dan kembalikan
+`pageMetadata(...)` dari `generateMetadata` halaman itu.
+
+## 11. Setelah live
+
+1. **Isi `SITE_URL`** paling akhir (§10), lalu nonaktifkan link demo
+   `villa-landing-eight.vercel.app`.
+2. **Google Search Console:** tambahkan domain, verifikasi (DNS, atau HTML tag
+   lewat `GOOGLE_SITE_VERIFICATION`), kirim `https://<domain>/sitemap.xml`,
+   lalu URL Inspection untuk `/id` dan satu halaman kamar. Butuh akun Google
+   owner.
+3. **Rich Results Test** (search.google.com/test/rich-results) dan Schema
+   Markup Validator di `/id`, `/id/rooms`, dan `/id/rooms/main-villa`.
+   JSON-LD-nya valid, tapi hanya alat Google yang memastikan apa yang akan
+   tampil.
+4. **Google Business Profile.** Untuk pencarian seperti "villa keluarga
+   Sukabumi", hasil peta tampil di atas situs web dan diambil dari Business
+   Profile, bukan dari situs ini. Pakai nama, alamat, dan telepon yang persis
+   sama dengan situs.
+5. **Link ke situs:** pasang domain di bio Instagram dan Linktree. Domain baru
+   tanpa link masuk lambat ditemukan.
+6. **Data lapangan:** Lighthouse hanya simulasi. Google memakai Core Web
+   Vitals dari pengunjung sungguhan di Search Console, yang muncul sekitar
+   empat minggu setelah launch. Jalankan juga PageSpeed Insights di URL live.
+   Di HP lambat simulasi, LCP masih 2.7 sampai 3.4 detik (target Google 2.5).
+7. **Pantau log aplikasi** untuk `[payments]`, `[mail]`, dan `[channel]`.
+
+Menunggu owner: fakta yang belum ada di structured data (kode pos,
+koordinat, jam check-in dan check-out, kisaran harga; REPLACE.md #31, #34),
+pemakaian kata "Resort" di judul (REPLACE.md #33), dan halaman kebijakan
+privasi serta syarat (BACKEND.md §9).

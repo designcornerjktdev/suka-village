@@ -8,6 +8,10 @@ export default defineConfig({
     setupFiles: ["./tests/setup.ts"],
     fileParallelism: false,
     include: ["tests/**/*.test.{ts,tsx}"],
-    env: { DATABASE_URL: process.env.TEST_DATABASE_URL ?? "mysql://suka:suka@localhost:3307/suka_test" },
+    env: {
+      DATABASE_URL: process.env.TEST_DATABASE_URL ?? "mysql://suka:suka@localhost:3307/suka_test",
+      /* Tests never deliver real email, even when .env holds a real SMTP_URL. */
+      SMTP_URL: "",
+    },
   },
 });
