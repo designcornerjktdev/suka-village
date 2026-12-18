@@ -112,29 +112,35 @@ Lalu lihat situs di lebar HP (390px) dan desktop (1440px).
 Pakai DOKU sandbox dulu, lalu ulangi bagian pembayaran dengan satu transaksi
 kecil sungguhan di produksi.
 
+Centang langsung dari preview: buka file ini di VS Code dengan ekstensi
+**Markdown Preview Enhanced** (direkomendasikan di `.vscode/extensions.json`),
+`Ctrl+K V`, lalu klik kotaknya; file ikut berubah. Checklist ini dipakai
+berulang, jadi kosongkan lagi centangnya sebelum putaran uji berikutnya dan
+jangan commit centangnya.
+
 **Situs publik**
-- [ ] Semua halaman terbuka di `/id` dan `/en`, di HP dan desktop.
-- [ ] Foto kamar, galeri, dan viewer layar penuh berjalan (swipe di HP).
-- [ ] 404 bermerek tampil untuk alamat yang salah.
+- [x] Semua halaman terbuka di `/id` dan `/en`, di HP dan desktop.
+- [x] Foto kamar, galeri, dan viewer layar penuh berjalan (swipe di HP).
+- [x] 404 bermerek tampil untuk alamat yang salah.
 
 **Booking dan pembayaran**
-- [ ] Pilih tanggal dan kamar, isi data tamu, pakai kode promo.
-- [ ] Bayar dengan VA, QRIS, e-wallet, dan kartu. Status berubah jadi
+- [x] Pilih tanggal dan kamar, isi data tamu, pakai kode promo.
+- [x] Bayar dengan VA, QRIS, e-wallet, dan kartu. Status berubah jadi
       "Perlu dikonfirmasi" setelah dibayar.
-- [ ] Email "menunggu pembayaran" dan "pembayaran diterima" masuk ke tamu.
-- [ ] Booking yang tidak dibayar kedaluwarsa setelah batas waktu (cron
+- [x] Email "menunggu pembayaran" dan "pembayaran diterima" masuk ke tamu.
+- [x] Booking yang tidak dibayar kedaluwarsa setelah batas waktu (cron
       `expire`) dan malamnya terbuka lagi.
-- [ ] Tamu bisa ganti metode bayar dan membatalkan dari halaman pesanan.
-- [ ] Cek pesanan lewat kode booking dan email.
+- [x] Tamu bisa ganti metode bayar dan membatalkan dari halaman pesanan.
+- [x] Cek pesanan lewat kode booking dan email.
 
 **Admin**
-- [ ] Login dengan email dan username; salah kata sandi ditolak.
-- [ ] Konfirmasi booking: tamu menerima email konfirmasi dengan invoice PDF.
-- [ ] Tutup tanggal di Kalender; tanggal itu tidak bisa dipesan.
-- [ ] Ubah konten satu halaman dan upload foto; perubahan tampil di situs.
-- [ ] Buat, ubah, dan hapus promo dan pengguna admin.
+- [x] Login dengan email dan username; salah kata sandi ditolak.
+- [x] Konfirmasi booking: tamu menerima email konfirmasi dengan invoice PDF.
+- [x] Tutup tanggal di Kalender; tanggal itu tidak bisa dipesan.
+- [x] Ubah konten satu halaman dan upload foto; perubahan tampil di situs.
+- [x] Buat, ubah, dan hapus promo dan pengguna admin.
 
 **Sistem**
-- [ ] Kedua cron terpanggil sesuai jadwal (DEPLOY.md §5).
-- [ ] Notifikasi DOKU sampai ke situs (cek riwayat booking).
+- [x] Kedua cron terpanggil sesuai jadwal (DEPLOY.md §5).
+- [x] Notifikasi DOKU sampai ke situs (cek riwayat booking).
 - [ ] Backup database dan folder upload berjalan dan bisa dipulihkan.

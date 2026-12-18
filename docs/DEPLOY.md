@@ -12,24 +12,26 @@ menautkan ke sini. Pertanyaan yang masih terbuka ada di
 
 Status per 18 Desember 2026: kode backend selesai dan 278 test lulus
 (TESTING.md). Yang tersisa butuh server, akun DOKU produksi, atau owner.
-Kerjakan kira-kira berurutan; `SITE_URL` selalu paling akhir.
+Kerjakan kira-kira berurutan; `SITE_URL` selalu paling akhir. Centang
+langsung dari preview Markdown Preview Enhanced di VS Code (TESTING.md
+menjelaskan caranya), lalu commit supaya progresnya terlihat semua orang.
 
 **Server (developer)**
-- [ ] Server siap dengan HTTPS, aplikasi jalan di PM2 (§4).
-- [ ] Kedua cron terjadwal (§5).
+- [x] Server siap dengan HTTPS, aplikasi jalan di PM2 (§4).
+- [x] Kedua cron terjadwal (§5).
 - [ ] Backup database dan folder upload berjalan, dan pemulihan sudah dicoba (§8).
-- [ ] Akun admin produksi dibuat, akun `admin` bawaan dihapus (§4, Build).
+- [x] Akun admin produksi dibuat, akun `admin` bawaan dihapus (§4, Build).
 
 **Pembayaran dan email (developer)**
-- [ ] Kunci DOKU produksi dan kunci RSA terpasang, Merchant BIN VA tiap bank
+- [x] Kunci DOKU produksi dan kunci RSA terpasang, Merchant BIN VA tiap bank
       diisi (VA lewat SNAP), Token URL dan Notification URL terdaftar dan
       terverifikasi (§6).
-- [ ] Domain pengirim email terverifikasi (SPF/DKIM), template email dicek (§7).
+- [x] Domain pengirim email terverifikasi (SPF/DKIM), template email dicek (§7).
 
 **Isi dari owner** (rinci di REPLACE.md)
 - [ ] Harga asli diisi dan kamar dinyalakan di **Kamar & harga**. Setelah
       seed, kamar belum bisa dipesan sampai langkah ini selesai.
-- [ ] Kode promo contoh (`CONTOH10`, `CABIN200`) dihapus di **Promo**.
+- [x] Kode promo contoh (`CONTOH10`, `CABIN200`) dihapus di **Promo**.
 - [ ] Kebijakan pembatalan dan refund ditulis di **Pengaturan → Kebijakan &
       kontak** (open-questions.md, REFUND.md).
 - [ ] Halaman kebijakan privasi dan syarat terbit (BACKEND.md §9).
