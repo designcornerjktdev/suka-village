@@ -10,9 +10,9 @@ gambaran teknis dan menunjuk ke dokumen yang lebih rinci. Status per
 |---|---|
 | Repo dan source code | GitHub `designcornerjktdev/suka-village`, branch utama `main` |
 | Situs demo | https://villa-landing-eight.vercel.app (Vercel `rsp2/villa-landing`, versi tanpa backend) |
-| Dokumentasi | `README.md` dan folder `docs/` (peta di §7) |
+| Dokumentasi | `README.md` (daftar semua dokumen) dan folder `docs/` |
 | Test otomatis | `tests/`, 278 test, semua lulus. Lihat [TESTING.md](TESTING.md) |
-| Rancangan dan keputusan | `docs/superpowers/` (`specs/`, `plans/`, `decisions.md`) |
+| Rancangan dan keputusan | `docs/superpowers/` (`specs/`, `decisions.md`) |
 
 ## 2. Teknologi
 
@@ -97,7 +97,9 @@ Daftar lengkap dan penjelasannya ada di `.env.example` dan
 | Upload | `UPLOAD_DIR` (di luar folder aplikasi) |
 | SEO | `SITE_URL`, diisi paling akhir |
 
-`.env` dan folder `keys/` tidak boleh masuk repo.
+`.env` dan folder `keys/` tidak boleh masuk repo. **Di VPS produksi:** aplikasi di `/home/suka/suka-village`, `.env` di
+`/home/suka/suka-village/.env`, foto upload di `/home/suka/suka-village/uploads`,
+kunci RSA DOKU di `/home/suka/suka-village/keys/` (DEPLOY.md §4).
 
 ## 6. Akun dan akses
 

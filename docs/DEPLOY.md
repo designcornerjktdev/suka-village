@@ -73,7 +73,7 @@ Jangan pernah meng-commit `.env` atau folder `keys/`.
 | `DOKU_QRIS_MERCHANT_ID`, `DOKU_QRIS_TERMINAL_ID`, `DOKU_QRIS_POSTAL_CODE` | Dari DOKU setelah QRIS disetujui, dan kode pos properti |
 | `SMTP_URL` | Misalnya `smtps://resend:API_KEY@smtp.resend.com:465`, atau SMTP provider email lain. **Wajib di produksi**: tanpa ini email hanya dicatat, tidak terkirim, padahal admin melihatnya "terkirim" |
 | `MAIL_FROM` | `Suka Village <reservasi@sukavillage.com>` (dipakai bila alamat pengirim di Pengaturan kosong) |
-| `UPLOAD_DIR` | Folder foto upload, **di luar folder aplikasi** (misalnya `/home/<user>/suka-uploads`), supaya tidak terhapus saat deploy ulang |
+| `UPLOAD_DIR` | Folder foto upload. Di produksi `/home/suka/suka-village/uploads` (§4): di dalam folder aplikasi tapi diabaikan git, jadi aman saat `git pull`. Jangan sampai terhapus saat deploy ulang |
 | `SITE_URL` | `https://sukavillage.com`. **Isi paling akhir** (§10): selama kosong semua halaman `noindex` |
 
 ### Membuat `CRON_SECRET`
@@ -118,6 +118,22 @@ Public Key, dan simpan DOKU Public Key dari dashboard ke
 `keys/doku-server-public.pem`.
 
 ## 4. Pasang dan build
+
+### Lokasi di server produksi
+
+Di VPS produksi, aplikasi ada di **`/home/suka/suka-village`** (user `suka`).
+File milik server ada di dalam folder itu:
+
+| Apa | Path | Isi |
+|---|---|---|
+| `.env` | `/home/suka/suka-village/.env` | Semua variabel §3 untuk produksi |
+| Folder upload | `/home/suka/suka-village/uploads` (`UPLOAD_DIR`) | Semua foto yang diunggah admin |
+| Kunci RSA DOKU | `/home/suka/suka-village/keys/` (bawaan `DOKU_*_KEY_PATH`) | `doku-private.pem`, `doku-public.pem`, `doku-server-public.pem` |
+
+Ketiganya diabaikan git (`.gitignore`), jadi tidak ada di repo dan aman saat
+`git pull`. **Jangan** menjalankan `git clean -fdx` atau menghapus lalu
+meng-clone ulang folder aplikasi: ketiganya ikut terhapus. Ketiganya wajib
+masuk backup (§8).
 
 ### Database
 
@@ -269,8 +285,9 @@ Yang **wajib** di-backup, minimal harian:
 Contoh crontab di VPS:
 
 ```
-30 3 * * *  mysqldump --single-transaction -h HOST -u USER -pPASSWORD NAMA_DB | gzip > /home/<user>/backup/db-$(date +\%F).sql.gz
-45 3 * * *  tar czf /home/<user>/backup/uploads-$(date +\%F).tgz -C /home/<user> suka-uploads
+30 3 * * *  mysqldump --single-transaction -h HOST -u USER -pPASSWORD NAMA_DB | gzip > /home/suka/backup/db-$(date +\%F).sql.gz
+45 3 * * *  tar czf /home/suka/backup/uploads-$(date +\%F).tgz -C /home/suka/suka-village uploads
+50 3 * * *  tar czf /home/suka/backup/secrets-$(date +\%F).tgz -C /home/suka/suka-village .env keys
 ```
 
 Uji pemulihan sekali sebelum launch.
@@ -343,7 +360,7 @@ Menambah halaman publik: tambahkan path-nya ke `PUBLIC_PATHS` di
 6. **Data lapangan:** Lighthouse hanya simulasi. Google memakai Core Web
    Vitals dari pengunjung sungguhan di Search Console, yang muncul sekitar
    empat minggu setelah launch. Jalankan juga PageSpeed Insights di URL live.
-   Di HP lambat simulasi, LCP masih 2.7 sampai 3.4 detik (target Google 2.5).
+   Di HP lambat simulasi, LCP 2.4 sampai 3.4 detik (18 Des 2026; target Google 2.5).
 7. **Pantau log aplikasi** untuk `[payments]`, `[mail]`, dan `[channel]`.
 
 Menunggu owner: fakta yang belum ada di structured data (kode pos,

@@ -77,24 +77,25 @@ checklist di bawah.
 
 ## Skor Lighthouse terakhir
 
-Profil HP, build 22 Oktober 2026. Kesepuluh audit SEO Lighthouse lulus di
-setiap halaman bila `SITE_URL` terisi (tanpa itu skornya 66 sampai 69, karena
-saklar di DEPLOY.md §10 memang menutup situs).
+18 Desember 2026: Lighthouse 12.8, profil HP, build
+produksi lokal yang sudah tersambung ke database, dengan `SITE_URL` diisi
+sementara ke alamat lokal. Tanpa `SITE_URL` skor SEO turun, karena saklar di DEPLOY.md §10 memang menutup situs.
 
 | Halaman | Performance | SEO | Accessibility | Best practices | LCP | CLS |
 |---|---|---|---|---|---|---|
-| `/id` | 97 | 100 | 100 | 100 | 2.7 s | 0 |
-| `/id/rooms` | 95 | 100 | 100 | 100 | 2.9 s | 0 |
+| `/id` | 95 | 100 | 100 | 100 | 2.7 s | 0 |
+| `/id/rooms` | 98 | 100 | 100 | 100 | 2.4 s | 0 |
 | `/id/rooms/family-cabin` | 95 | 100 | 100 | 100 | 3.0 s | 0 |
 | `/id/facilities` | 95 | 100 | 100 | 100 | 2.9 s | 0 |
-| `/id/experience` | 93 | 100 | 100 | 100 | 3.2 s | 0 |
-| `/id/event` | 96 | 100 | 100 | 100 | 2.8 s | 0 |
-| `/en/explore` | 96 | 100 | 100 | 100 | 2.8 s | 0 |
-| `/id/gallery` | 91 | 100 | 100 | 100 | 3.4 s | 0 |
-| `/id/contact` | 96 | 100 | 100 | 100 | 2.7 s | 0 |
+| `/id/experience` | 91 | 100 | 100 | 100 | 3.4 s | 0 |
+| `/id/event` | 93 | 100 | 100 | 100 | 3.2 s | 0.004 |
+| `/en/explore` | 94 | 100 | 100 | 100 | 3.0 s | 0 |
+| `/id/gallery` | 98 | 100 | 100 | 100 | 2.4 s | 0 |
+| `/id/contact` | 95 | 100 | 100 | 100 | 2.9 s | 0 |
 
+Dibanding 22 Oktober: skor tetap di kisaran 91 sampai 98.
 Hasil simulasi bisa berbeda beberapa poin antar-run di build yang sama.
-Diukur sebelum backend tersambung; ukur ulang di server produksi.
+Ukur ulang di server produksi setelah live.
 
 ## Cek sebelum deploy
 
