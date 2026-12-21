@@ -2,7 +2,7 @@
 
 Untuk developer yang mengambil alih Suka Village. Dokumen ini memberi
 gambaran teknis dan menunjuk ke dokumen yang lebih rinci. Status per
-18 Desember 2026.
+21 Desember 2026.
 
 ## 1. Yang diserahkan
 
@@ -57,7 +57,7 @@ Cron ────────> app/api/cron/{expire,reminder}   dipanggil dengan
 | `components/booking/`, `components/admin/` | Layar booking dan CMS. `components/admin/ui.tsx`: `Sheet`, `ConfirmDelete`, `RowActions`, `Badge` |
 | `public/photos/`, `public/brand/` | Foto (sisi terpanjang 1800px) dan file logo SVG |
 | `prisma/` | Skema, migrasi, seed |
-| `scripts/` | `create-admin.ts`, `doku-sandbox-check.ts` |
+| `scripts/` | `create-admin.ts`, `doku-sandbox-check.ts`, `backup.sh` (salinan skrip backup di VPS) |
 | `tests/` | Test Vitest dan DOKU palsu |
 
 Alur booking dan status lengkapnya ada di [BACKEND.md](BACKEND.md).
@@ -97,7 +97,7 @@ Daftar lengkap dan penjelasannya ada di `.env.example` dan
 | Upload | `UPLOAD_DIR` (di luar folder aplikasi) |
 | SEO | `SITE_URL`, diisi paling akhir |
 
-`.env` dan folder `keys/` tidak boleh masuk repo. **Di VPS produksi:** aplikasi di `/home/suka/suka-village`, `.env` di
+`.env` dan folder `keys/` tidak boleh masuk repo. **Di VPS produksi:** kode di `/var/www/suka-village`, `.env` di
 `/home/suka/suka-village/.env`, foto upload di `/home/suka/suka-village/uploads`,
 kunci RSA DOKU di `/home/suka/suka-village/keys/` (DEPLOY.md §4).
 
@@ -132,6 +132,12 @@ baca").
 **Selesai:** situs publik dua bahasa, booking dengan pembayaran DOKU (diuji di
 sandbox), CMS admin lengkap, email otomatis dengan invoice PDF, cron, dan
 278 test otomatis yang lulus.
+
+**Backup:** `backup.sh` di VPS dijadwalkan setiap hari pukul 03.30 WIB dan
+menyimpan database, foto upload, `.env`, dan `keys/` selama 14 hari.
+Pemulihan database sudah diuji di laptop (21 Desember 2026). Belum ada:
+salinan otomatis ke luar VPS, serta uji pemulihan foto dan pemulihan di server. Langkah lengkap:
+[DEPLOY.md §8](DEPLOY.md).
 
 **Belum:** checklist go-live di [DEPLOY.md §1](DEPLOY.md), cara
 mengerjakannya di [DEPLOY.md](DEPLOY.md), data dari owner di

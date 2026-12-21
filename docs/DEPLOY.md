@@ -10,7 +10,7 @@ menautkan ke sini. Pertanyaan yang masih terbuka ada di
 
 ## 1. Checklist go-live
 
-Status per 18 Desember 2026: kode backend selesai dan 278 test lulus
+Status per 21 Desember 2026: kode backend selesai dan 278 test lulus
 (TESTING.md). Yang tersisa butuh server, akun DOKU produksi, atau owner.
 Kerjakan kira-kira berurutan; `SITE_URL` selalu paling akhir. Centang
 langsung dari preview Markdown Preview Enhanced di VS Code (TESTING.md
@@ -19,7 +19,7 @@ menjelaskan caranya), lalu commit supaya progresnya terlihat semua orang.
 **Server (developer)**
 - [x] Server siap dengan HTTPS, aplikasi jalan di PM2 (§4).
 - [x] Kedua cron terjadwal (§5).
-- [ ] Backup database dan folder upload berjalan, dan pemulihan sudah dicoba (§8).
+- [x] Backup database dan folder upload berjalan, dan pemulihan sudah dicoba (§8).
 - [x] Akun admin produksi dibuat, akun `admin` bawaan dihapus (§4, Build).
 
 **Pembayaran dan email (developer)**
@@ -73,7 +73,7 @@ Jangan pernah meng-commit `.env` atau folder `keys/`.
 | `DOKU_QRIS_MERCHANT_ID`, `DOKU_QRIS_TERMINAL_ID`, `DOKU_QRIS_POSTAL_CODE` | Dari DOKU setelah QRIS disetujui, dan kode pos properti |
 | `SMTP_URL` | Misalnya `smtps://resend:API_KEY@smtp.resend.com:465`, atau SMTP provider email lain. **Wajib di produksi**: tanpa ini email hanya dicatat, tidak terkirim, padahal admin melihatnya "terkirim" |
 | `MAIL_FROM` | `Suka Village <reservasi@sukavillage.com>` (dipakai bila alamat pengirim di Pengaturan kosong) |
-| `UPLOAD_DIR` | Folder foto upload. Di produksi `/home/suka/suka-village/uploads` (§4): di dalam folder aplikasi tapi diabaikan git, jadi aman saat `git pull`. Jangan sampai terhapus saat deploy ulang |
+| `UPLOAD_DIR` | Folder foto upload. Di produksi `/home/suka/suka-village/uploads` (§4), di luar folder kode. Jangan sampai terhapus saat deploy ulang |
 | `SITE_URL` | `https://sukavillage.com`. **Isi paling akhir** (§10): selama kosong semua halaman `noindex` |
 
 ### Membuat `CRON_SECRET`
@@ -121,19 +121,27 @@ Public Key, dan simpan DOKU Public Key dari dashboard ke
 
 ### Lokasi di server produksi
 
-Di VPS produksi, aplikasi ada di **`/home/suka/suka-village`** (user `suka`).
-File milik server ada di dalam folder itu:
+Di VPS produksi, **kode aplikasi** ada di **`/var/www/suka-village`** dan
+**data server** terpisah di **`/home/suka/suka-village`** (user `suka`):
 
 | Apa | Path | Isi |
 |---|---|---|
+| Kode aplikasi | `/var/www/suka-village` | Isi repo dan hasil build |
 | `.env` | `/home/suka/suka-village/.env` | Semua variabel §3 untuk produksi |
 | Folder upload | `/home/suka/suka-village/uploads` (`UPLOAD_DIR`) | Semua foto yang diunggah admin |
-| Kunci RSA DOKU | `/home/suka/suka-village/keys/` (bawaan `DOKU_*_KEY_PATH`) | `doku-private.pem`, `doku-public.pem`, `doku-server-public.pem` |
+| Kunci RSA DOKU | `/home/suka/suka-village/keys/` (`DOKU_*_KEY_PATH`) | `doku-private.pem`, `doku-public.pem`, `doku-server-public.pem` |
+| Cron dan backup | `/home/suka/suka-village/` | `cron.sh`, `backup.sh`, `backup/`, dan log-nya (§5, §8) |
 
-Ketiganya diabaikan git (`.gitignore`), jadi tidak ada di repo dan aman saat
-`git pull`. **Jangan** menjalankan `git clean -fdx` atau menghapus lalu
-meng-clone ulang folder aplikasi: ketiganya ikut terhapus. Ketiganya wajib
-masuk backup (§8).
+Aplikasi membaca `.env` lewat symlink di folder kode. Di server baru, buat
+lagi sebelum build:
+
+```bash
+ln -s /home/suka/suka-village/.env /var/www/suka-village/.env
+```
+
+**Jangan** menghapus folder data itu atau menjadikannya tujuan deploy
+(misalnya `rsync --delete`): foto, rahasia, dan backup ikut terhapus. Tidak
+satu pun ada di repo.
 
 ### Database
 
@@ -205,6 +213,7 @@ location / {
 Memperbarui versi yang sudah jalan:
 
 ```bash
+cd /var/www/suka-village
 git pull
 npm ci && npx prisma migrate deploy && npm run build
 pm2 restart suka-village
@@ -272,25 +281,159 @@ Di dashboard DOKU produksi:
   "Kirim ulang email" di detail booking. Status pengiriman tercatat di
   detail booking (terkirim/gagal).
 
-## 8. Backup
+## 8. Backup dan pemulihan
 
-Yang **wajib** di-backup, minimal harian:
+### Yang di-backup
 
-1. **Database** (`mysqldump`), berisi booking, pembayaran, konten, dan
-   pengaturan.
-2. **Folder `UPLOAD_DIR`**, berisi semua foto yang diunggah admin. Database
-   hanya menyimpan alamatnya, jadi tanpa folder ini foto hilang.
-3. **`keys/` dan `.env`**, disimpan terpisah dan aman (berisi rahasia).
+`backup.sh` berjalan di VPS setiap hari pukul **03.30 WIB** (user `suka`) dan
+menyimpan tiga file per hari di `/home/suka/suka-village/backup/`:
 
-Contoh crontab di VPS:
+| File | Isi |
+|---|---|
+| `db-TANGGAL.sql.gz` | Database `suka_village`: booking, pembayaran, konten, pengaturan |
+| `uploads-TANGGAL.tgz` | Foto yang diunggah admin. Database hanya menyimpan alamatnya, jadi tanpa folder ini foto hilang |
+| `secrets-TANGGAL.tgz` | `.env`, `keys/`, dan `cron.sh`. **Berisi rahasia:** simpan di password manager, jangan dikirim lewat chat atau email |
+
+File yang lebih tua dari 14 hari dihapus otomatis. Foto awal di `public/` ada
+di GitHub, jadi tidak ikut.
+
+### Memasang di server baru
+
+Sebagai `suka`:
+
+```bash
+cd /home/suka/suka-village
+mkdir -p backup && chmod 700 backup
+touch .backup.cnf && chmod 600 .backup.cnf
+nano .backup.cnf          # isi di bawah
+nano backup.sh            # isi dari scripts/backup.sh di repo
+chmod 700 backup.sh
+./backup.sh && ls -lh backup
+```
+
+`.backup.cnf`, dengan nilai dari `DATABASE_URL` (tulis karakter aslinya kalau
+di URL ada kode seperti `%40`):
+
+```ini
+[client]
+host=localhost
+port=3306
+user=suka_user
+password="PASSWORD_DB"
+```
+
+Tambahkan lewat `crontab -e`, tanpa menghapus cron yang ada:
 
 ```
-30 3 * * *  mysqldump --single-transaction -h HOST -u USER -pPASSWORD NAMA_DB | gzip > /home/suka/backup/db-$(date +\%F).sql.gz
-45 3 * * *  tar czf /home/suka/backup/uploads-$(date +\%F).tgz -C /home/suka/suka-village uploads
-50 3 * * *  tar czf /home/suka/backup/secrets-$(date +\%F).tgz -C /home/suka/suka-village .env keys
+30 3 * * * /home/suka/suka-village/backup.sh >> /home/suka/suka-village/backup.log 2>&1
 ```
 
-Uji pemulihan sekali sebelum launch.
+Jam di atas untuk server berzona waktu `Asia/Jakarta`.
+
+### Memeriksa backup
+
+```bash
+cd /home/suka/suka-village
+tail backup.log                                      # harus ada "backup OK" tiap hari
+ls -lh backup
+gunzip -c backup/db-TANGGAL.sql.gz | tail -n 1       # "-- Dump completed on ..."
+```
+
+### Salinan di luar VPS
+
+Backup di atas satu disk dengan data aslinya, jadi hilang bersama kalau VPS
+rusak. **Salinan otomatis ke luar VPS belum terpasang** (rencana: Google
+Drive). Sampai itu ada, unduh manual secara berkala dan sebelum deploy.
+
+Folder `suka` tertutup untuk user lain. Sebagai `tomy` di VPS:
+
+```bash
+mkdir -p ~/ambil && chmod 700 ~/ambil
+sudo bash -c 'cp /home/suka/suka-village/backup/*TANGGAL* /home/tomy/ambil/ && chown tomy: /home/tomy/ambil/*'
+```
+
+Di PowerShell laptop (simpan di luar folder proyek supaya tidak ter-commit):
+
+```powershell
+mkdir "$HOME\suka-backup" -Force
+& "$env:WINDIR\System32\OpenSSH\scp.exe" "tomy@IP_VPS:ambil/*" "$HOME\suka-backup\"
+```
+
+Lalu hapus salinan sementara di VPS: `rm -r ~/ambil`.
+
+### Uji pemulihan di laptop
+
+Tidak menyentuh server maupun database lokal `suka`. Nyalakan Docker Desktop,
+lalu dari folder proyek:
+
+```powershell
+docker compose up -d db
+docker compose cp "$HOME\suka-backup\db-TANGGAL.sql.gz" db:/tmp/b.sql.gz
+docker compose exec db mariadb -uroot -psuka-root -e "CREATE DATABASE suka_restore CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+docker compose exec db bash -c "set -o pipefail; gunzip -c /tmp/b.sql.gz | mariadb -uroot -psuka-root suka_restore && echo RESTORE OK"
+docker compose exec db mariadb -uroot -psuka-root suka_restore -e "SELECT COUNT(*) semua, SUM(deletedAt IS NULL) tampil_di_admin FROM Booking"
+```
+
+`tampil_di_admin` harus sama dengan jumlah booking di admin saat backup dibuat.
+`semua` bisa lebih besar: booking yang dihapus di admin hanya disembunyikan,
+barisnya tetap disimpan untuk catatan pajak.
+
+Setelah selesai, hapus datanya (berisi data tamu):
+
+```powershell
+docker compose exec db mariadb -uroot -psuka-root -e "DROP DATABASE suka_restore"
+docker compose exec db rm /tmp/b.sql.gz
+```
+
+Terakhir diuji: 21 Desember 2026, database pulih (20 tabel, 11 booking).
+Pemulihan foto belum diuji karena belum ada unggahan.
+
+### Pemulihan di produksi
+
+> **Prosedur ini belum pernah dijalankan di server.** Langkah ini **mengganti
+> seluruh database**: booking dan pembayaran setelah waktu backup hilang.
+
+1. **Hentikan aplikasi dan cron.** Jalankan `pm2 stop suka-village` dengan user
+   yang menjalankan PM2, lalu beri `#` di depan semua baris `crontab -e` milik
+   `suka`.
+2. **Simpan kondisi terakhir**, sebagai `suka`. Jangan pakai `backup.sh`: file
+   backup hari ini akan tertimpa.
+   ```bash
+   cd /home/suka/suka-village
+   (umask 077; set -o pipefail; mysqldump --defaults-extra-file=.backup.cnf --single-transaction suka_village | gzip > ~/sebelum-restore.sql.gz) && echo OK
+   cp -a uploads ~/uploads-sebelum-restore
+   ```
+   Kalau database rusak dan dump gagal, putuskan dulu apakah kondisi lama boleh
+   hilang sebelum lanjut.
+3. **Pulihkan database**, sebagai root:
+   ```bash
+   gzip -t /home/suka/suka-village/backup/db-TANGGAL.sql.gz && echo OK   # lanjut hanya kalau OK
+   mysql -e "DROP DATABASE suka_village; CREATE DATABASE suka_village CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+   gunzip -c /home/suka/suka-village/backup/db-TANGGAL.sql.gz | mysql suka_village
+   ```
+   Di server baru, buat juga user dan haknya (§4, Database).
+4. **Pulihkan foto**, sebagai `suka`:
+   ```bash
+   cd /home/suka/suka-village
+   tar xzf backup/uploads-TANGGAL.tgz
+   ```
+   Hanya kalau `.env` atau `keys/` hilang (perintah ini menimpa `.env`,
+   `keys/`, dan `cron.sh`): `tar xzf backup/secrets-TANGGAL.tgz`
+5. **Samakan tabel dan build ulang**, supaya halaman statis memakai data yang
+   dipulihkan:
+   ```bash
+   cd /var/www/suka-village
+   npx prisma migrate deploy && npm run build
+   pm2 restart suka-village
+   ```
+6. **Periksa** halaman publik, login admin, daftar booking, dan foto. Setelah
+   benar, aktifkan lagi cron.
+7. **Cocokkan dengan dashboard DOKU.** Pembayaran yang masuk setelah waktu
+   backup tidak ada lagi di database. Catat ulang booking itu di admin sebelum
+   tanggalnya terjual dua kali.
+
+Hapus `~/sebelum-restore.sql.gz` dan `~/uploads-sebelum-restore` setelah semua
+dipastikan benar.
 
 ## 9. Pindah platform
 

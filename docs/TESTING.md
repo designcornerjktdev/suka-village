@@ -144,4 +144,4 @@ jangan commit centangnya.
 **Sistem**
 - [x] Kedua cron terpanggil sesuai jadwal (DEPLOY.md §5).
 - [x] Notifikasi DOKU sampai ke situs (cek riwayat booking).
-- [ ] Backup database dan folder upload berjalan dan bisa dipulihkan.
+- [x] Backup database dan folder upload berjalan dan bisa dipulihkan.
