@@ -9,6 +9,7 @@ import { POST as createBooking } from "@/app/api/bookings/route";
 import { POST as checkPayment } from "@/app/api/bookings/[code]/check-payment/route";
 import { POST as changeMethod } from "@/app/api/bookings/[code]/payment-method/route";
 import { dokuTokenRequestHeaders, installFakeDoku } from "../doku-fake";
+import { acceptAnswer } from "../accept";
 import { resetDb } from "../setup";
 
 let fake: ReturnType<typeof installFakeDoku>;
@@ -68,7 +69,7 @@ async function bookQris() {
       locale: "id",
     }),
   );
-  return (await res.json()) as { ok: boolean; booking: { code: string; payment: { reference: string; amount: number } }; token: string };
+  return (await acceptAnswer(await res.json())) as { ok: boolean; booking: { code: string; payment: { reference: string; amount: number } }; token: string };
 }
 
 async function dokuNotifiesQris(body: Record<string, unknown>) {
@@ -83,7 +84,7 @@ describe("QRIS booking", () => {
     expect(r.booking.payment.reference).toMatch(/^000201/);
     const p = await db.payment.findUniqueOrThrow({ where: { bookingCode: r.booking.code } });
     expect(p.gatewayRef).toBe("DOKU-QR-1");
-    expect((await db.notification.findMany({ where: { bookingCode: r.booking.code } })).map((n) => n.template)).toEqual(["awaiting_payment"]);
+    expect((await db.notification.findMany({ where: { bookingCode: r.booking.code } })).map((n) => n.template)).toEqual(["requested", "awaiting_payment"]);
   });
 
   it("QRIS notification 00 → paid, SNAP 2005200 answer, one email per repeat", async () => {
@@ -95,8 +96,8 @@ describe("QRIS booking", () => {
     expect((await res.json()).responseCode).toBe("2005200");
     await dokuNotifiesQris(body);
     const b = await findBooking(r.booking.code);
-    expect(b?.status).toBe("paid");
-    expect(b?.notifications.filter((n) => n.template === "payment_received")).toHaveLength(1);
+    expect(b?.status).toBe("confirmed");
+    expect(b?.notifications.filter((n) => n.template === "confirmed")).toHaveLength(1);
   });
 
   it("a QRIS notification that is not a success changes nothing", async () => {
@@ -111,7 +112,7 @@ describe("QRIS booking", () => {
     fake = installFakeDoku({ respond: (c) => (c.path.endsWith("qr-mpm-query") ? { body: { responseCode: "2005100", latestTransactionStatus: "00" } } : undefined) });
     const r = await bookQris();
     const body = await (await checkPayment(post(`/api/bookings/${r.booking.code}/check-payment?t=${r.token}`, {}), ctx(r.booking.code))).json();
-    expect(body.status).toBe("paid");
+    expect(body.status).toBe("confirmed");
   });
 
   it("switching from QRIS to a VA expires the QR", async () => {

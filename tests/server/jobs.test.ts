@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/server/db";
 import { seedDatabase } from "@/lib/server/seed-db";
-import { confirm, createBooking, markPaidByGateway } from "@/lib/server/bookings";
+import { createBooking, markPaidByGateway } from "@/lib/server/bookings";
 import { runExpire, runReminders } from "@/lib/server/jobs";
 import * as expireRoute from "@/app/api/cron/expire/route";
 import * as reminderRoute from "@/app/api/cron/reminder/route";
@@ -16,6 +16,8 @@ const input = (over: Partial<CreateInput> = {}): CreateInput => ({
   guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" },
   method: "va_bni",
   locale: "id",
+  /* An admin's unpaid booking holds its nights at once, like an accepted request. */
+  source: "admin",
   ...over,
 });
 
@@ -27,7 +29,6 @@ async function book(over: Partial<CreateInput> = {}, now = new Date("2026-12-01T
 async function confirmed(over: Partial<CreateInput> = {}) {
   const code = await book(over);
   await markPaidByGateway(code, "g", new Date("2026-12-01T03:05:00Z"));
-  await confirm(code, "admin-1");
   return code;
 }
 const templates = async (code: string) => (await db.notification.findMany({ where: { bookingCode: code }, orderBy: { at: "asc" } })).map((n) => n.template);

@@ -910,7 +910,7 @@ button.sv-textlink { padding: 0; border: 0; background-color: transparent; curso
 .sv-pill::before { content: ""; width: 0.45rem; height: 0.45rem; background: currentColor; }
 .sv-pill[data-status="pending"] { background: #f3e6c8; color: #6b4a12; }
 /* Paid and waiting for the admin: the one state that is somebody's turn. */
-.sv-pill[data-status="paid"] { background: #fbe3d2; color: #7a3413; }
+.sv-pill[data-status="requested"], .sv-pill[data-status="paid"] { background: #fbe3d2; color: #7a3413; }
 .sv-pill[data-status="confirmed"] { background: color-mix(in srgb, var(--color-forest) 12%, #fff); color: var(--color-forest); }
 .sv-pill[data-status="checked_in"] { background: color-mix(in srgb, var(--color-forest) 22%, #fff); color: var(--color-forest-deep); }
 .sv-pill[data-status="completed"] { background: var(--color-mist); color: #4f524b; }

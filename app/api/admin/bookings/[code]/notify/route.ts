@@ -5,7 +5,7 @@ import { db } from "@/lib/server/db";
 import { json, notFound, parseBody } from "@/lib/server/http";
 import { sendTemplates } from "@/lib/server/mail";
 
-const body = z.object({ template: z.enum(["awaiting_payment", "payment_received", "confirmed", "rejected", "expired", "cancelled", "reminder"]) });
+const body = z.object({ template: z.enum(["requested", "awaiting_payment", "payment_received", "confirmed", "rejected", "expired", "cancelled", "reminder"]) });
 
 /** POST /api/admin/bookings/:code/notify {template}: "Kirim ulang email" (resendNotification). */
 export const POST = withAdmin<{ code: string }>(async (req, admin, { code }) => {

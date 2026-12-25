@@ -2,7 +2,7 @@ import type { TransitionResult } from "./bookings";
 import { findBooking } from "./bookings";
 import { db } from "./db";
 import { json } from "./http";
-import { sendTemplates } from "./mail";
+import { sendTransitionMail } from "./mail";
 import { bookingInclude, toBooking } from "./mappers";
 
 /** The booking as the admin sees it (with the internal note), or null. */
@@ -22,7 +22,7 @@ export async function adminBooking(code: string) {
  */
 export async function answerTransition(code: string, r: TransitionResult) {
   if (!r.ok) return json({ ok: false, error: r.error }, r.error === "not_found" ? 404 : r.error === "invalid" ? 400 : 409);
-  await sendTemplates(code, r.templates);
+  await sendTransitionMail(code, r);
   return json((await adminBooking(code)) ?? r.booking);
 }
 

@@ -81,7 +81,7 @@ export default function OrderView({ locale, code }: { locale: Locale; code: stri
   }
 
   const status: BookingStatus =
-    booking.status === "pending" && now && Date.parse(booking.payment.expiresAt) <= now ? "expired" : booking.status;
+    (booking.status === "pending" || booking.status === "requested") && now && Date.parse(booking.payment.expiresAt) <= now ? "expired" : booking.status;
 
   return <Order booking={booking} status={status} locale={locale} now={now} />;
 }
@@ -122,15 +122,17 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
   }, [checkoutUrl, inPopup]);
 
   const firstName = booking.guest.name.split(" ")[0];
+  const requested = status === "requested";
+  /* Old flow: paid first, then waiting for the admin. */
   const waiting = status === "paid";
   const accepted = status === "confirmed" || status === "checked_in" || status === "completed";
   const rejected = status === "rejected";
-  /* Tracker: which of the three steps are done, and which one is live. */
-  const paidStep = waiting || accepted || rejected;
+  /* Tracker (made, approval, payment): which steps are done, and which one is live. */
+  const approved = status === "pending" || waiting || accepted;
   const track: ("done" | "now" | "todo" | "fail")[] = [
     "done",
-    paidStep ? "done" : status === "pending" ? "now" : "fail",
-    accepted ? "done" : waiting ? "now" : rejected ? "fail" : "todo",
+    approved ? "done" : requested ? "now" : "fail",
+    accepted || waiting ? "done" : status === "pending" ? "now" : approved ? "fail" : "todo",
   ];
 
   const copy = async (text: string, key: string) => {
@@ -163,7 +165,9 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
   const title =
     status === "pending"
       ? o.pendingTitle
-      : waiting
+      : requested
+        ? o.requestTitle
+        : waiting
         ? o.waitTitle
         : status === "confirmed"
           ? o.confirmedTitle
@@ -180,7 +184,9 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
   const lead =
     status === "pending"
       ? o.pendingLead
-      : waiting
+      : requested
+        ? fill(o.requestLead, { name: firstName, email: booking.guest.email })
+        : waiting
         ? fill(o.waitLead, { name: firstName, email: booking.guest.email })
         : accepted
           ? fill(o.paidLead, { name: firstName })
@@ -227,7 +233,7 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
           </svg>
         </span>
       ) : null}
-      {waiting ? (
+      {waiting || requested ? (
         <span className="sv-order-tick sv-order-tick--wait" aria-hidden="true">
           <Hourglass size={24} strokeWidth={1.5} />
         </span>
@@ -428,7 +434,21 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
             </section>
           ) : null}
 
-          {/* --- Waiting: paid, being reviewed ---------------------------- */}
+          {/* --- Requested: being reviewed, nothing to pay yet ------------ */}
+          {requested ? (
+            <section className="sv-sent sv-sent--wait">
+              <p className="sv-wait-note">
+                <Clock size={18} strokeWidth={1.5} aria-hidden="true" />
+                {o.requestNote}
+              </p>
+              <details className="sv-sent-preview">
+                <summary>{o.viewMessages}</summary>
+                <MessagePreview booking={booking} template="requested" settings={settings} locale={locale} />
+              </details>
+            </section>
+          ) : null}
+
+          {/* --- Waiting (old flow): paid, being reviewed ----------------- */}
           {waiting ? (
             <section className="sv-sent sv-sent--wait">
               <p className="sv-wait-note">
@@ -485,7 +505,7 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
                   <p className="sv-reject-reason">{booking.rejectReason}</p>
                 </>
               ) : null}
-              <p className="sv-refund">{fill(o.refund, { total: idr(booking.payment.amount) })}</p>
+              {booking.payment.status === "paid" ? <p className="sv-refund">{fill(o.refund, { total: idr(booking.payment.amount) })}</p> : null}
               <div className="sv-actions">
                 <Link href={again} className="sv-btn sv-btn--primary">
                   <RotateCcw size={16} strokeWidth={1.6} aria-hidden="true" />
@@ -600,7 +620,7 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
             </p>
           </div>
 
-          {status === "pending" ? (
+          {status === "pending" || requested ? (
             confirmCancel ? (
               <div className="sv-confirm" role="alertdialog" aria-label={o.cancel}>
                 <p>{o.cancelConfirm}</p>

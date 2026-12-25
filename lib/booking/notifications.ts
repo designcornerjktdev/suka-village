@@ -10,12 +10,13 @@ import { isCheckoutLink, methodInfo } from "./payments";
  * does the job. (The admin can still open a WhatsApp chat with a guest by
  * hand from the booking; that costs nothing and is not part of this.)
  *
- *   awaiting_payment  right after the booking is created
- *   payment_received  when the gateway reports the payment: now waiting for
- *                     the admin to accept
- *   confirmed         when the admin accepts
- *   rejected          when the admin rejects (a refund is owed)
- *   expired           when the payment window closes unpaid
+ *   requested         right after a website booking is made: waiting for the
+ *                     admin to accept, nothing to pay yet
+ *   awaiting_payment  when the admin accepts (or an admin books unpaid)
+ *   payment_received  old flow only (paid before the admin accepted)
+ *   confirmed         when the payment arrives (or the admin marks it paid)
+ *   rejected          when the admin rejects
+ *   expired           when the request or the payment window runs out
  *   cancelled         when the guest or the admin cancels
  *   reminder          the day before check in (a scheduled job)
  *
@@ -42,7 +43,8 @@ export const VARIABLES = [
 ] as const;
 
 export const TEMPLATE_LABELS: Record<TemplateId, string> = {
-  awaiting_payment: "Menunggu pembayaran",
+  requested: "Pesanan diajukan, menunggu persetujuan",
+  awaiting_payment: "Disetujui, menunggu pembayaran",
   payment_received: "Pembayaran diterima, menunggu konfirmasi",
   confirmed: "Pesanan dikonfirmasi",
   rejected: "Pesanan ditolak",
@@ -57,17 +59,27 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
  * the map, so the text does not repeat them. Bump TEMPLATES_REV when these
  * change, so a stored demo takes the new wording.
  */
-export const TEMPLATES_REV = 2;
+export const TEMPLATES_REV = 3;
 
 export const DEFAULT_TEMPLATES: Record<TemplateId, Template> = {
+  requested: {
+    subject: {
+      id: "Pesanan {kode} sudah kami terima",
+      en: "We have received booking {kode}",
+    },
+    email: {
+      id: "Halo {nama},\n\nTerima kasih sudah memesan di Suka Village. Tim kami sedang memeriksa ketersediaan kamar untuk Anda. Anda belum perlu membayar apa pun.\n\nBegitu pesanan disetujui, kami kirim email berisi cara pembayaran.\n\nSalam hangat,\nSuka Village",
+      en: "Hello {nama},\n\nThank you for booking Suka Village. Our team is checking the room for you. There is nothing to pay yet.\n\nAs soon as the booking is approved, we will email you how to pay.\n\nWarm regards,\nSuka Village",
+    },
+  },
   awaiting_payment: {
     subject: {
       id: "Selesaikan pembayaran pesanan {kode}",
       en: "Complete the payment for booking {kode}",
     },
     email: {
-      id: "Halo {nama},\n\nTerima kasih sudah memesan di Suka Village. Kamar Anda kami tahan sampai {batas}. Selesaikan pembayaran sebelum waktu itu, supaya pesanan tidak batal otomatis.\n\nSalam hangat,\nSuka Village",
-      en: "Hello {nama},\n\nThank you for booking Suka Village. We are holding your room until {batas}. Please complete the payment before then, so the booking is not cancelled automatically.\n\nWarm regards,\nSuka Village",
+      id: "Halo {nama},\n\nPesanan Anda di Suka Village sudah kami setujui. Kamar Anda kami tahan sampai {batas}. Selesaikan pembayaran sebelum waktu itu, supaya pesanan tidak batal otomatis.\n\nSalam hangat,\nSuka Village",
+      en: "Hello {nama},\n\nYour booking at Suka Village is approved. We are holding your room until {batas}. Please complete the payment before then, so the booking is not cancelled automatically.\n\nWarm regards,\nSuka Village",
     },
   },
   payment_received: {
@@ -93,15 +105,15 @@ export const DEFAULT_TEMPLATES: Record<TemplateId, Template> = {
       en: "We could not confirm booking {kode}",
     },
     email: {
-      id: "Halo {nama},\n\nMohon maaf, pesanan {kode} untuk {checkin} sampai {checkout} tidak dapat kami konfirmasi.\n\nAlasan: {alasan}\n\nPembayaran Anda sebesar {total} akan kami kembalikan sepenuhnya. Tim kami akan menghubungi Anda untuk prosesnya.\n\nSekali lagi mohon maaf,\nSuka Village",
-      en: "Hello {nama},\n\nWe are sorry: we could not confirm booking {kode} for {checkin} to {checkout}.\n\nReason: {alasan}\n\nYour payment of {total} will be refunded in full. Our team will be in touch about the refund.\n\nWith our apologies,\nSuka Village",
+      id: "Halo {nama},\n\nMohon maaf, pesanan {kode} untuk {checkin} sampai {checkout} tidak dapat kami konfirmasi.\n\nAlasan: {alasan}\n\nTanggal atau kamar lain mungkin masih tersedia. Balas email ini kalau ingin kami bantu mencarikan.\n\nSekali lagi mohon maaf,\nSuka Village",
+      en: "Hello {nama},\n\nWe are sorry: we could not confirm booking {kode} for {checkin} to {checkout}.\n\nReason: {alasan}\n\nOther dates or rooms may still be open. Reply to this email and we will gladly help you find one.\n\nWith our apologies,\nSuka Village",
     },
   },
   expired: {
     subject: { id: "Waktu pembayaran pesanan {kode} habis", en: "Payment time for booking {kode} has run out" },
     email: {
-      id: "Halo {nama},\n\nWaktu pembayaran untuk pesanan {kode} sudah habis, jadi kamar kami lepas. Kalau masih ingin menginap, tanggal yang sama mungkin masih kosong.\n\nSuka Village",
-      en: "Hello {nama},\n\nThe payment time for booking {kode} has run out, so the room has been released. If you would still like to stay, the same dates may still be open.\n\nSuka Village",
+      id: "Halo {nama},\n\nWaktu untuk pesanan {kode} sudah habis, jadi pesanan ini kami tutup. Kalau masih ingin menginap, tanggal yang sama mungkin masih kosong.\n\nSuka Village",
+      en: "Hello {nama},\n\nThe time for booking {kode} has run out, so the booking has been closed. If you would still like to stay, the same dates may still be open.\n\nSuka Village",
     },
   },
   cancelled: {
@@ -119,6 +131,11 @@ export const DEFAULT_TEMPLATES: Record<TemplateId, Template> = {
     },
   },
 };
+
+/** Stored settings plus any template added since they were saved (e.g. `requested`). */
+export function withTemplateDefaults<S extends { templates: Record<TemplateId, Template> }>(s: S): S {
+  return { ...s, templates: { ...structuredClone(DEFAULT_TEMPLATES), ...s.templates } };
+}
 
 export function variablesFor(
   b: Booking,

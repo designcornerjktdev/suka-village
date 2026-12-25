@@ -32,6 +32,12 @@ function defaultTransport(): Transporter {
 /** The site address for links and the logo. */
 export const siteOrigin = () => (process.env.SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 
+/** A transition's emails: its own, plus `rejected` to every request it turned down. */
+export async function sendTransitionMail(code: string, r: { templates: TemplateId[]; alsoRejected?: string[] }): Promise<void> {
+  await sendTemplates(code, r.templates);
+  for (const other of r.alsoRejected ?? []) await sendTemplates(other, ["rejected"]);
+}
+
 export async function sendTemplates(code: string, templates: TemplateId[], deps: { transport?: Transporter } = {}): Promise<void> {
   if (!templates.length) return;
   /* No SMTP configured (local dev) and no transport given (tests): the email is
@@ -100,8 +106,8 @@ export async function sendAdminAlert(subject: string, text: string, html?: strin
   return reached;
 }
 
-/** A guest has paid and the booking waits for an admin to accept or reject it.
-    Called once per booking (on the pending → paid change). Never throws. */
+/** A guest has sent a booking and it waits for an admin to accept or reject it.
+    Called once per booking, when it is made. Never throws. */
 export async function alertNeedsConfirmation(code: string): Promise<void> {
   try {
     const b = await findBooking(code);
@@ -114,7 +120,7 @@ export async function alertNeedsConfirmation(code: string): Promise<void> {
       origin: siteOrigin(),
       status: "Perlu dikonfirmasi",
       subject: `Perlu dikonfirmasi: ${code} · ${kamar} · ${tanggal}`,
-      message: `Tamu sudah membayar pesanan ${code}. Mohon periksa kamarnya, lalu terima atau tolak.`,
+      message: `Tamu mengajukan pesanan ${code}. Kamar belum dikunci: mohon periksa, lalu terima atau tolak dalam 24 jam. Setelah diterima, tamu baru membayar.`,
       rows: [
         ["Kode pesanan", code],
         ["Kamar", kamar],
@@ -123,7 +129,7 @@ export async function alertNeedsConfirmation(code: string): Promise<void> {
         ["Tamu", `${b.guest.name}, ${b.guests} orang`],
         ["Email", b.guest.email || "-"],
         ["Telepon", formatPhone(b.guest.phone)],
-        ["Total dibayar", idr(b.payment.amount)],
+        ["Total tagihan", idr(b.payment.amount)],
       ],
       action: { href: `${siteOrigin()}/admin/bookings/${code}`, label: "Buka pesanan" },
     });

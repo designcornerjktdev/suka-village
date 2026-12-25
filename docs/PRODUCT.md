@@ -115,10 +115,12 @@ that presents Suka Village as lodging with amenities has misread it.
   account: dates, rooms (several for a group), name + email + WhatsApp number (all required),
   then a payment method (QRIS, virtual account, e-wallet, card, through DOKU). Every price and
   total says "Termasuk pajak". Refunds are paid by manual bank transfer (REFUND.md).
-- **Money first, then a person.** After the guest pays, the booking is *waiting for
-  confirmation*: an admin accepts or rejects it, and only then is it a stay. The guest's page
-  says so plainly (a three step tracker: made, paid, confirmed) and says the answer comes by
-  email. A rejection states its reason and that the payment is refunded.
+- **A person first, then money** (owner's change, 25 December 2026). The guest sends the
+  booking without paying; it waits for an admin to accept it (within 24 hours). Once accepted,
+  the guest gets the payment instructions by email and the room is held for the payment
+  window; the payment confirms the booking. The guest's page says so plainly (a three step
+  tracker: made, approval, payment). A rejection states its reason; nothing was paid, so
+  nothing is refunded.
 - **Automatic messages are email only.** Automatic WhatsApp needs the paid Business Platform,
   so it is out. The WhatsApp number is a contact: the admin can open a chat with a guest by
   hand from the booking. WhatsApp also stays on the site as "hubungi kami" / "contact us" for

@@ -1,7 +1,7 @@
 import { expireLapsed, markPaidByGateway } from "../bookings";
 import { db } from "../db";
 import { adminAlertEmail } from "@/lib/booking/email";
-import { alertNeedsConfirmation, sendAdminAlert, sendTemplates, siteOrigin } from "../mail";
+import { alertNeedsConfirmation, sendAdminAlert, sendTransitionMail, siteOrigin } from "../mail";
 import { closeCharge } from "./charges";
 import { dokuConfig } from "./doku/config";
 import { signNonSnap } from "./doku/nonsnap";
@@ -198,7 +198,7 @@ async function settle(trxId: string | undefined, amount: string | undefined, eve
   if (r.ok) {
     /* After the answer: DOKU waits about five seconds, SMTP can take longer. */
     await later(async () => {
-      await sendTemplates(code, r.templates);
+      await sendTransitionMail(code, r);
       /* First time paid (a repeated notification has no templates): tell the admins. */
       if (r.templates.includes("payment_received")) await alertNeedsConfirmation(code);
     });

@@ -9,6 +9,7 @@ import { POST as notify } from "@/app/api/webhooks/doku/[[...rest]]/route";
 import { POST as createBooking } from "@/app/api/bookings/route";
 import { POST as checkPayment } from "@/app/api/bookings/[code]/check-payment/route";
 import { dokuTokenRequestHeaders, installFakeDoku } from "../doku-fake";
+import { acceptAnswer } from "../accept";
 import { resetDb } from "../setup";
 
 let fake: ReturnType<typeof installFakeDoku>;
@@ -87,7 +88,7 @@ async function bookEwallet(method: string, from?: string) {
       from,
     ),
   );
-  return (await res.json()) as { ok: boolean; error?: string; booking: { code: string; payment: { reference: string } }; token: string };
+  return (await acceptAnswer(await res.json())) as { ok: boolean; error?: string; booking: { code: string; payment: { reference: string } }; token: string };
 }
 
 describe("e-wallet booking", () => {
@@ -96,7 +97,8 @@ describe("e-wallet booking", () => {
     expect(r.ok).toBe(true);
     expect(r.booking.payment.reference).toMatch(/^https:\/\/sandbox\.doku\.com\/ewallet\/pay\//);
     const call = fake.calls.find((c) => c.path.endsWith("payment-host-to-host"))!;
-    expect(call.headers["x-ip-address"]).toBe("198.51.100.9");
+    /* Opened when the admin accepts: no guest address to send, and never the admin's. */
+    expect(call.headers["x-ip-address"]).toBeUndefined();
     const body = call.body as { urlParam: { url: string }[] };
     expect(body.urlParam[0].url).toBe(`https://sukavillage.com/en/booking/${r.booking.code}`);
   });
@@ -114,14 +116,14 @@ describe("e-wallet booking", () => {
     );
     expect(res.status).toBe(200);
     expect((await res.json()).responseCode).toBe("2005600");
-    expect((await findBooking(r.booking.code))?.status).toBe("paid");
+    expect((await findBooking(r.booking.code))?.status).toBe("confirmed");
   });
 
   it("check payment asks the debit status", async () => {
     fake = installFakeDoku({ respond: (c) => (c.path === "/orders/v1.0/debit/status" ? { body: { responseCode: "2005500", latestTransactionStatus: "00" } } : undefined) });
     const r = await bookEwallet("dana");
     const body = await (await checkPayment(post(`/api/bookings/${r.booking.code}/check-payment?t=${r.token}`, {}), ctx(r.booking.code))).json();
-    expect(body.status).toBe("paid");
+    expect(body.status).toBe("confirmed");
   });
 
   it("OVO and GoPay are refused before anything is held", async () => {

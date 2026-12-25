@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/server/db";
 import { seedDatabase } from "@/lib/server/seed-db";
-import { cancel, confirm, createBooking, markPaidByGateway, reject } from "@/lib/server/bookings";
+import { approve, cancel, createBooking, markPaidByGateway, reject } from "@/lib/server/bookings";
 import { createBlock, deleteBlock } from "@/lib/server/blocks";
 import { setChannel, type ChannelEvent } from "@/lib/server/channel";
 import { runExpire } from "@/lib/server/jobs";
@@ -34,8 +34,10 @@ describe("channel seam (BookandLink later)", () => {
   it("tells the channel when nights are taken and when they are given back", async () => {
     const r = await createBooking(input());
     if (!r.ok) throw new Error();
+    /* A request holds nothing; accepting it takes the nights. */
+    expect(events).toEqual([]);
+    await approve(r.booking.code, "admin-1");
     await markPaidByGateway(r.booking.code, "g", new Date());
-    await confirm(r.booking.code, "admin-1");
     await cancel(r.booking.code, "admin", "Tamu batal", "admin-1");
     expect(events).toEqual([
       { kind: "booking", code: r.booking.code, holds: true },
@@ -43,17 +45,25 @@ describe("channel seam (BookandLink later)", () => {
     ]);
   });
 
-  it("a rejected booking gives its nights back too", async () => {
+  it("a rejected booking (old flow, paid first) gives its nights back too", async () => {
     const r = await createBooking(input());
     if (!r.ok) throw new Error();
-    await markPaidByGateway(r.booking.code, "g", new Date());
+    await approve(r.booking.code, "admin-1");
+    await db.booking.update({ where: { code: r.booking.code }, data: { status: "paid" } });
     events = [];
     await reject(r.booking.code, "Penuh", "admin-1");
     expect(events).toEqual([{ kind: "booking", code: r.booking.code, holds: false }]);
   });
 
+  it("a rejected request held nothing, so the channel hears nothing", async () => {
+    const r = await createBooking(input());
+    if (!r.ok) throw new Error();
+    await reject(r.booking.code, "Penuh", "admin-1");
+    expect(events).toEqual([]);
+  });
+
   it("a hold that ran out gives its nights back (reported by the expire job)", async () => {
-    const r = await createBooking(input(), { now: new Date("2026-12-01T03:00:00Z") });
+    const r = await createBooking({ ...input(), source: "admin" }, { now: new Date("2026-12-01T03:00:00Z") });
     if (!r.ok) throw new Error();
     events = [];
     await runExpire(new Date("2026-12-01T05:00:00Z"));

@@ -2,7 +2,7 @@ import { findBooking, markPaidByGateway } from "@/lib/server/bookings";
 import { verifyAccess } from "@/lib/server/access";
 import { db } from "@/lib/server/db";
 import { json, notFound, tokenOf } from "@/lib/server/http";
-import { sendTemplates } from "@/lib/server/mail";
+import { sendTransitionMail } from "@/lib/server/mail";
 import { chargeStatus } from "@/lib/server/payments/charges";
 import { guestView } from "@/lib/server/public";
 
@@ -17,7 +17,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
     try {
       if ((await chargeStatus(p)) === "paid" && p.gatewayId) {
         const r = await markPaidByGateway(code, p.gatewayId, new Date());
-        if (r.ok) await sendTemplates(code, r.templates);
+        if (r.ok) await sendTransitionMail(code, r);
       }
     } catch (e) {
       console.error(`[payments] status check for ${code} failed:`, e);

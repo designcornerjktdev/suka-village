@@ -9,6 +9,7 @@ import { POST as notify } from "@/app/api/webhooks/doku/[[...rest]]/route";
 import { POST as createBooking } from "@/app/api/bookings/route";
 import { POST as checkPayment } from "@/app/api/bookings/[code]/check-payment/route";
 import { DOKU_ENV, installFakeDoku } from "../doku-fake";
+import { acceptAnswer } from "../accept";
 import { resetDb } from "../setup";
 
 let fake: ReturnType<typeof installFakeDoku>;
@@ -92,7 +93,7 @@ function dokuCardNotification(body: unknown, opts: { path?: string; secret?: str
 
 async function bookCard() {
   const res = await createBooking(post("/api/bookings", { checkIn: "2027-03-10", checkOut: "2027-03-12", units: ["mainVilla"], guests: 4, guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" }, method: "card", locale: "id" }));
-  return (await res.json()) as { ok: boolean; booking: { code: string; payment: { reference: string; amount: number } }; token: string };
+  return (await acceptAnswer(await res.json())) as { ok: boolean; booking: { code: string; payment: { reference: string; amount: number } }; token: string };
 }
 
 describe("card booking", () => {
@@ -109,8 +110,8 @@ describe("card booking", () => {
     expect((await dokuCardNotification(body)).status).toBe(200);
     expect((await dokuCardNotification(body)).status).toBe(200);
     const b = await findBooking(r.booking.code);
-    expect(b?.status).toBe("paid");
-    expect(b?.notifications.filter((n) => n.template === "payment_received")).toHaveLength(1);
+    expect(b?.status).toBe("confirmed");
+    expect(b?.notifications.filter((n) => n.template === "confirmed")).toHaveLength(1);
   });
 
   it("a notification signed with another secret → 401, nothing changes", async () => {
@@ -132,6 +133,6 @@ describe("card booking", () => {
     fake = installFakeDoku({ respond: (c) => (c.path.startsWith("/orders/v1/status/") ? { body: { transaction: { status: "SUCCESS" } } } : undefined) });
     const r = await bookCard();
     const body = await (await checkPayment(post(`/api/bookings/${r.booking.code}/check-payment?t=${r.token}`, {}), ctx(r.booking.code))).json();
-    expect(body.status).toBe("paid");
+    expect(body.status).toBe("confirmed");
   });
 });

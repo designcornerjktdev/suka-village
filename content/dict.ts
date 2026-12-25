@@ -234,8 +234,11 @@ type Copy = {
     code: string;
     copy: string;
     copied: string;
-    status: Record<"pending" | "paid" | "confirmed" | "rejected" | "checked_in" | "completed" | "cancelled" | "expired", string>;
+    status: Record<"requested" | "pending" | "paid" | "confirmed" | "rejected" | "checked_in" | "completed" | "cancelled" | "expired", string>;
     track: string[];
+    requestTitle: string;
+    requestLead: string;
+    requestNote: string;
     waitTitle: string;
     waitLead: string;
     waitNote: string;
@@ -584,7 +587,7 @@ const id: Copy = {
   },
   checkout: {
     title: "Pesan *menginap*",
-    lead: "Pilih tanggal dan kamar, isi data, lalu bayar. Tidak perlu membuat akun. Setelah pembayaran masuk, tim kami mengonfirmasi pesanan Anda lewat email.",
+    lead: "Pilih tanggal dan kamar, isi data, lalu kirim pesanan. Tidak perlu membuat akun. Tim kami memeriksa pesanan Anda, lalu mengirim cara pembayaran lewat email.",
     steps: ["Tanggal", "Kamar", "Data tamu", "Pembayaran"],
     stepOf: "Langkah {n} dari {total}",
     datesTitle: "Kapan Anda datang?",
@@ -593,7 +596,7 @@ const id: Copy = {
     roomsTitle: "Pilih kamar",
     roomsLead: "Untuk rombongan, pilih lebih dari satu.",
     perNight: "/ malam",
-    payShort: "Bayar",
+    payShort: "Kirim",
     taxIncluded: "Termasuk pajak",
     choose: "Pilih",
     chosen: "Dipilih",
@@ -604,7 +607,7 @@ const id: Copy = {
     minNights: "Minimal {n} malam",
     notBookable: "Belum bisa dipesan online. Tanyakan lewat WhatsApp.",
     detailsTitle: "Data pemesan",
-    detailsLead: "Tidak perlu membuat akun. Instruksi pembayaran dan konfirmasi dikirim ke email di bawah.",
+    detailsLead: "Tidak perlu membuat akun. Persetujuan, cara pembayaran, dan konfirmasi dikirim ke email di bawah.",
     name: "Nama lengkap",
     namePh: "Sesuai identitas",
     email: "Email",
@@ -620,7 +623,7 @@ const id: Copy = {
     errSummary: "Ada data yang perlu diperbaiki.",
     payTitle: "Pilih cara bayar",
     payLead: "Pembayaran diproses oleh penyedia pembayaran resmi. Suka Village tidak menyimpan data kartu Anda.",
-    payAfter: "Setelah Anda membayar, tim kami memeriksa lalu mengonfirmasi pesanan. Konfirmasinya dikirim ke email Anda.",
+    payAfter: "Anda belum membayar sekarang. Tim kami memeriksa pesanan lebih dulu; begitu disetujui, cara pembayaran dikirim ke email Anda. Pesanan terkonfirmasi setelah pembayaran masuk.",
     groups: { qris: "QRIS", va: "Virtual account", ewallet: "E-wallet", card: "Kartu kredit / debit" },
     groupHints: {
       qris: "Scan dari aplikasi bank atau e-wallet apa pun",
@@ -649,10 +652,10 @@ const id: Copy = {
     },
     total: "Total",
     policy: "Kebijakan pembatalan",
-    terms: "Dengan menekan tombol bayar, Anda menyetujui syarat & ketentuan serta kebijakan privasi Suka Village.",
+    terms: "Dengan mengirim pesanan, Anda menyetujui syarat & ketentuan serta kebijakan privasi Suka Village.",
     next: "Lanjut",
     back: "Kembali",
-    pay: "Bayar {total}",
+    pay: "Kirim pesanan · {total}",
     paying: "Memproses",
     summary: "Ringkasan",
     noDates: "Belum pilih tanggal",
@@ -668,6 +671,7 @@ const id: Copy = {
     copy: "Salin",
     copied: "Tersalin",
     status: {
+      requested: "Menunggu persetujuan",
       pending: "Menunggu pembayaran",
       paid: "Menunggu konfirmasi",
       confirmed: "Terkonfirmasi",
@@ -678,8 +682,11 @@ const id: Copy = {
       expired: "Kedaluwarsa",
     },
     pendingTitle: "Selesaikan *pembayaran*",
-    track: ["Pesanan dibuat", "Pembayaran", "Konfirmasi"],
-    pendingLead: "Kamar Anda kami tahan sampai batas waktu di bawah. Instruksi ini juga sudah dikirim ke email Anda.",
+    track: ["Pesanan dibuat", "Persetujuan", "Pembayaran"],
+    pendingLead: "Pesanan Anda sudah disetujui. Kamar kami tahan sampai batas waktu di bawah. Instruksi ini juga sudah dikirim ke email Anda.",
+    requestTitle: "Pesanan diterima, *menunggu persetujuan*",
+    requestLead: "Terima kasih, {name}. Tim kami sedang memeriksa ketersediaan kamar. Anda belum perlu membayar. Begitu disetujui, kami kirim cara pembayaran ke {email}.",
+    requestNote: "Anda tidak perlu menunggu di halaman ini. Kami biasanya menjawab dalam 24 jam.",
     waitTitle: "Pembayaran diterima, *menunggu konfirmasi*",
     waitLead: "Terima kasih, {name}. Tim kami sedang memeriksa pesanan Anda. Begitu dikonfirmasi, kami kirim email ke {email}.",
     waitNote: "Anda tidak perlu menunggu di halaman ini. Kamar tetap kami tahan untuk Anda selama pesanan diperiksa.",
@@ -1026,7 +1033,7 @@ const en: Copy = {
   },
   checkout: {
     title: "Book your *stay*",
-    lead: "Choose your dates and rooms, fill in your details, then pay. No account needed. Once your payment arrives, our team confirms your booking by email.",
+    lead: "Choose your dates and rooms, fill in your details, then send the booking. No account needed. Our team reviews it, then emails you how to pay.",
     steps: ["Dates", "Rooms", "Your details", "Payment"],
     stepOf: "Step {n} of {total}",
     datesTitle: "When are you coming?",
@@ -1035,7 +1042,7 @@ const en: Copy = {
     roomsTitle: "Choose your rooms",
     roomsLead: "For a group, choose more than one.",
     perNight: "/ night",
-    payShort: "Pay",
+    payShort: "Send",
     taxIncluded: "Tax included",
     choose: "Choose",
     chosen: "Chosen",
@@ -1046,7 +1053,7 @@ const en: Copy = {
     minNights: "Minimum {n} nights",
     notBookable: "Not bookable online yet. Ask us on WhatsApp.",
     detailsTitle: "Your details",
-    detailsLead: "No account needed. Payment instructions and your confirmation go to the email below.",
+    detailsLead: "No account needed. The approval, how to pay and your confirmation go to the email below.",
     name: "Full name",
     namePh: "As on your ID",
     email: "Email",
@@ -1062,7 +1069,7 @@ const en: Copy = {
     errSummary: "Some details need fixing.",
     payTitle: "Choose how to pay",
     payLead: "Payments are handled by a licensed payment provider. Suka Village never stores your card details.",
-    payAfter: "After you pay, our team reviews and then confirms the booking. The confirmation is sent to your email.",
+    payAfter: "You do not pay now. Our team reviews the booking first; once approved, we email you how to pay. The booking is confirmed when the payment arrives.",
     groups: { qris: "QRIS", va: "Virtual account", ewallet: "E-wallet", card: "Credit / debit card" },
     groupHints: {
       qris: "Scan with any banking or e-wallet app",
@@ -1091,10 +1098,10 @@ const en: Copy = {
     },
     total: "Total",
     policy: "Cancellation policy",
-    terms: "By pressing pay you agree to Suka Village's terms and conditions and privacy policy.",
+    terms: "By sending the booking you agree to Suka Village's terms and conditions and privacy policy.",
     next: "Continue",
     back: "Back",
-    pay: "Pay {total}",
+    pay: "Send booking · {total}",
     paying: "Processing",
     summary: "Summary",
     noDates: "No dates yet",
@@ -1110,6 +1117,7 @@ const en: Copy = {
     copy: "Copy",
     copied: "Copied",
     status: {
+      requested: "Awaiting approval",
       pending: "Awaiting payment",
       paid: "Awaiting confirmation",
       confirmed: "Confirmed",
@@ -1120,8 +1128,11 @@ const en: Copy = {
       expired: "Expired",
     },
     pendingTitle: "Complete your *payment*",
-    track: ["Booking made", "Payment", "Confirmation"],
-    pendingLead: "We are holding your room until the time below. These instructions have also been sent to your email.",
+    track: ["Booking made", "Approval", "Payment"],
+    pendingLead: "Your booking is approved. We are holding your room until the time below. These instructions have also been sent to your email.",
+    requestTitle: "Booking received, *awaiting approval*",
+    requestLead: "Thank you, {name}. Our team is checking the room for you. There is nothing to pay yet. Once approved, we will email {email} how to pay.",
+    requestNote: "You do not need to wait on this page. We usually reply within 24 hours.",
     waitTitle: "Payment received, *awaiting confirmation*",
     waitLead: "Thank you, {name}. Our team is reviewing your booking. As soon as it is confirmed we will email {email}.",
     waitNote: "You do not need to wait on this page. We keep holding the room for you while the booking is reviewed.",

@@ -14,6 +14,7 @@ import type { BookingStatus } from "@/lib/booking/types";
  */
 
 export const STATUS_LABEL: Record<BookingStatus, string> = {
+  requested: "Perlu disetujui",
   pending: "Menunggu bayar",
   paid: "Perlu dikonfirmasi",
   confirmed: "Terkonfirmasi",

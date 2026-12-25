@@ -4,7 +4,7 @@ import { db } from "@/lib/server/db";
 import { seedDatabase } from "@/lib/server/seed-db";
 import { issueAccessToken, verifyAccess } from "@/lib/server/access";
 import { rateLimit } from "@/lib/server/ratelimit";
-import { markPaidByGateway, saveInternalNote } from "@/lib/server/bookings";
+import { approve, markPaidByGateway, saveInternalNote } from "@/lib/server/bookings";
 import { GET as rooms } from "@/app/api/rooms/route";
 import { GET as availability } from "@/app/api/availability/route";
 import { POST as checkPromo } from "@/app/api/promos/check/route";
@@ -41,6 +41,14 @@ async function book(over: Record<string, unknown> = {}) {
   const body = await res.json();
   if (!body.ok) throw new Error(`setup: ${body.error}`);
   return body as { ok: true; booking: { code: string }; token: string };
+}
+
+/** A request the admin accepted: nights held, waiting for the payment. */
+async function accepted(over: Record<string, unknown> = {}) {
+  const r = await book(over);
+  const a = await approve(r.booking.code, "admin-1");
+  if (!a.ok) throw new Error(`setup approve: ${a.error}`);
+  return r;
 }
 
 beforeEach(async () => {
@@ -86,9 +94,11 @@ describe("GET /api/rooms", () => {
 
 describe("GET /api/availability", () => {
   it("returns taken dates per room, no booking codes, lapsed holds left out", async () => {
-    const a = await book();
+    const a = await accepted();
     await db.payment.update({ where: { bookingCode: a.booking.code }, data: { expiresAt: new Date(Date.now() - 1000) } });
-    await book({ units: ["familyCabin"] });
+    await accepted({ units: ["familyCabin"] });
+    /* A request holds nothing yet. */
+    await book({ units: ["singleCabin"] });
     const body = await (await availability(req("/api/availability?from=2027-03-01&to=2027-04-01"))).json();
     expect(body).toEqual({ occupancy: { familyCabin: ["2027-03-10", "2027-03-11"] } });
     expect(JSON.stringify(body)).not.toContain("SV-");
@@ -140,7 +150,7 @@ describe("POST /api/bookings", () => {
   it("ignores source and paid sent by a guest", async () => {
     const res = await createBooking(req("/api/bookings", booking({ source: "admin", paid: true })));
     const body = await res.json();
-    expect(body.booking.status).toBe("pending");
+    expect(body.booking.status).toBe("requested");
     expect(body.booking.source).toBe("website");
   });
 
@@ -212,11 +222,11 @@ describe("POST /api/bookings/:code/cancel", () => {
   it("guest cancel emails `cancelled`", async () => {
     const r = await book();
     await cancel(req(`/api/bookings/${r.booking.code}/cancel?t=${r.token}`, {}), ctx({ code: r.booking.code }));
-    expect(await db.notification.findMany({ where: { bookingCode: r.booking.code }, select: { template: true }, orderBy: { at: "asc" } })).toEqual([{ template: "awaiting_payment" }, { template: "cancelled" }]);
+    expect(await db.notification.findMany({ where: { bookingCode: r.booking.code }, select: { template: true }, orderBy: { at: "asc" } })).toEqual([{ template: "requested" }, { template: "cancelled" }]);
   });
 
   it("guest cancel after paid → 409", async () => {
-    const r = await book();
+    const r = await accepted();
     await markPaidByGateway(r.booking.code, "g", new Date());
     const res = await cancel(req(`/api/bookings/${r.booking.code}/cancel?t=${r.token}`, {}), ctx({ code: r.booking.code }));
     expect(res.status).toBe(409);

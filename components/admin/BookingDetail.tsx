@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Check, Clock, Info, LoaderCircle, Mail, MessageCircle, Pencil, Send, Trash2 } from "lucide-react";
+import { ArrowUpRight, Check, Clock, Info, TriangleAlert, LoaderCircle, Mail, MessageCircle, Pencil, Send, Trash2 } from "lucide-react";
 import StorePhoto from "../StorePhoto";
 import Decision from "./Decision";
 import MessagePreview from "../booking/MessagePreview";
 import { Card, ConfirmDelete, Dialog, Empty, PageHeader, Select, Sheet, SheetFooter, StatusPill, toast } from "./ui";
-import { useBooking, useRooms, useSettings } from "@/lib/booking/hooks";
+import { useBooking, useBookings, useRooms, useSettings } from "@/lib/booking/hooks";
+import { clashesOf } from "@/lib/booking/occupancy";
 import { cancelBooking, DELETABLE, deleteBooking, markPaidManually, resendNotification, saveInternalNote, setBookingStatus, updateBooking } from "@/lib/booking/api";
 import { fmtDate, fmtDateTime, formatPhone, idr, isValidEmail, normalizePhone, todayISO } from "@/lib/booking/format";
 import { methodInfo } from "@/lib/booking/payments";
@@ -26,6 +27,7 @@ import type { Booking, TemplateId } from "@/lib/booking/types";
  */
 
 function templateFor(b: Booking): TemplateId {
+  if (b.status === "requested") return "requested";
   if (b.status === "pending") return "awaiting_payment";
   if (b.status === "paid") return "payment_received";
   if (b.status === "rejected") return "rejected";
@@ -52,6 +54,7 @@ export default function BookingDetail({ code }: { code: string }) {
 function Detail({ booking: b }: { booking: Booking }) {
   const settings = useSettings();
   const rooms = useRooms();
+  const clash = clashesOf(b, useBookings());
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState(b.internalNote ?? "");
   const [paidOpen, setPaidOpen] = useState(false);
@@ -79,7 +82,7 @@ function Detail({ booking: b }: { booking: Booking }) {
 
   const actions = (
     <>
-      {b.status === "paid" ? <Decision booking={b} /> : null}
+      {b.status === "requested" || b.status === "paid" ? <Decision booking={b} /> : null}
       {b.status === "pending" ? (
         <button type="button" className="ad-btn ad-btn--primary" onClick={() => setPaidOpen(true)}>
           Sudah dibayar manual
@@ -97,7 +100,7 @@ function Detail({ booking: b }: { booking: Booking }) {
           Check-out
         </button>
       ) : null}
-      {b.status === "pending" || b.status === "confirmed" ? (
+      {b.status === "requested" || b.status === "pending" || b.status === "confirmed" ? (
         <button type="button" className="ad-btn ad-btn--danger" onClick={() => setCancelOpen(true)}>
           Batalkan
         </button>
@@ -125,6 +128,45 @@ function Detail({ booking: b }: { booking: Booking }) {
         actions={actions}
       />
 
+      {b.status === "requested" ? (
+        <p className="ad-banner" data-kind="wait" role="status">
+          <Clock size={18} strokeWidth={1.6} aria-hidden="true" />
+          <span>
+            <strong>Menunggu persetujuan Anda.</strong> {b.guest.name} mengajukan pesanan ini. Kamar belum dikunci dan tamu belum membayar.
+            Terima sebelum {fmtDateTime(b.payment.expiresAt, "id")}, atau pesanan kedaluwarsa. Setelah diterima, tamu dikirimi cara pembayaran.
+          </span>
+        </p>
+      ) : null}
+      {clash.holders.length || clash.requests.length ? (
+        <p className="ad-banner" data-kind="refund" role="status">
+          <TriangleAlert size={18} strokeWidth={1.6} aria-hidden="true" />
+          <span>
+            {clash.holders.length ? (
+              <>
+                <strong>Kamar sudah terisi.</strong> Tanggal ini sedang dipegang{" "}
+                {clash.holders.map((o, i) => (
+                  <span key={o.code}>
+                    {i ? ", " : ""}
+                    <Link href={`/admin/bookings/${o.code}`} className="ad-link tnum">{o.code}</Link>
+                  </span>
+                ))}
+                , jadi pesanan ini belum bisa diterima. Tolak dengan alasan yang jelas, atau tunggu: kalau pesanan itu tidak dibayar, kamarnya lepas.
+              </>
+            ) : (
+              <>
+                <strong>Bentrok dengan {clash.requests.length} pengajuan lain</strong> untuk kamar dan tanggal yang sama:{" "}
+                {clash.requests.map((o, i) => (
+                  <span key={o.code}>
+                    {i ? ", " : ""}
+                    <Link href={`/admin/bookings/${o.code}`} className="ad-link tnum">{o.code}</Link> ({o.guest.name})
+                  </span>
+                ))}
+                . Hanya satu yang bisa diterima. Begitu yang diterima membayar, yang lain ditolak otomatis dan tamunya diberi tahu lewat email.
+              </>
+            )}
+          </span>
+        </p>
+      ) : null}
       {b.status === "paid" ? (
         <p className="ad-banner" data-kind="wait" role="status">
           <Clock size={18} strokeWidth={1.6} aria-hidden="true" />
@@ -134,7 +176,7 @@ function Detail({ booking: b }: { booking: Booking }) {
           </span>
         </p>
       ) : null}
-      {b.status === "rejected" ? (
+      {b.status === "rejected" && b.payment.status === "paid" ? (
         <p className="ad-banner" data-kind="refund" role="status">
           <Info size={18} strokeWidth={1.6} aria-hidden="true" />
           <span>

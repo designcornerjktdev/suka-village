@@ -146,7 +146,7 @@ function NotifyTab({ draft, update }: TabProps) {
   const [lang, setLang] = useState<Locale>("id");
   const focused = useRef<{ el: HTMLInputElement | HTMLTextAreaElement; field: "subject" | "email" } | null>(null);
   const tpl = draft.templates[template];
-  const wanted = template === "awaiting_payment" ? "pending" : template === "payment_received" ? "paid" : template === "rejected" ? "rejected" : "confirmed";
+  const wanted = template === "requested" ? "requested" : template === "awaiting_payment" ? "pending" : template === "payment_received" ? "paid" : template === "rejected" ? "rejected" : "confirmed";
   const sample = bookings.find((b) => effectiveStatus(b) === wanted) ?? bookings[0];
 
   const setField = (field: "subject" | "email", value: string) =>

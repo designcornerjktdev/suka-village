@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import type { Content, ContentItem, ContentSection, MediaMeta, Promo, Room, Settings, UnitRate } from "@/lib/booking/types";
 import { HOLDING } from "@/lib/booking/types";
 import { normalizeCode } from "@/lib/booking/promo";
+import { withTemplateDefaults } from "@/lib/booking/notifications";
 import { db } from "./db";
 import { isUniqueViolation } from "./errors";
 import { fromDay, toPromo, toRate, toRoom } from "./mappers";
@@ -77,7 +78,7 @@ export async function saveRoom(room: Room): Promise<boolean> {
  */
 export async function archiveRoom(unit: string): Promise<{ ok: true } | { ok: false; codes: string[] }> {
   const upcoming = await db.booking.findMany({
-    where: { status: { in: HOLDING }, deletedAt: null, checkOut: { gt: fromDay(jakartaToday()) }, units: { some: { unit } } },
+    where: { status: { in: [...HOLDING, "requested"] }, deletedAt: null, checkOut: { gt: fromDay(jakartaToday()) }, units: { some: { unit } } },
     select: { code: true },
     orderBy: { checkIn: "asc" },
   });
@@ -161,7 +162,7 @@ export async function deletePromo(id: string) {
 /* --- Settings ------------------------------------------------------------------ */
 
 export async function readSettingsRow(): Promise<Settings> {
-  return (await db.settings.findUniqueOrThrow({ where: { id: 1 } })).data as unknown as Settings;
+  return withTemplateDefaults((await db.settings.findUniqueOrThrow({ where: { id: 1 } })).data as unknown as Settings);
 }
 
 export async function saveSettings(s: Settings) {

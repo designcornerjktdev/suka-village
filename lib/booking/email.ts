@@ -39,11 +39,12 @@ const FONT = "Helvetica, Arial, sans-serif";
 type Tone = "forest" | "clay" | "soft";
 
 const STATUS: Record<TemplateId, { tone: Tone; id: string; en: string }> = {
+  requested: { tone: "forest", id: "Menunggu persetujuan", en: "Awaiting approval" },
   awaiting_payment: { tone: "clay", id: "Menunggu pembayaran", en: "Awaiting payment" },
   payment_received: { tone: "forest", id: "Pembayaran diterima", en: "Payment received" },
   confirmed: { tone: "forest", id: "Terkonfirmasi", en: "Confirmed" },
   rejected: { tone: "clay", id: "Tidak dapat dikonfirmasi", en: "Not confirmed" },
-  expired: { tone: "soft", id: "Waktu bayar habis", en: "Payment time ran out" },
+  expired: { tone: "soft", id: "Waktu habis", en: "Time ran out" },
   cancelled: { tone: "soft", id: "Dibatalkan", en: "Cancelled" },
   reminder: { tone: "forest", id: "Besok menginap", en: "Your stay is tomorrow" },
 };
@@ -163,7 +164,7 @@ export function bookingEmail({
   /* The first sentence after the greeting, as the inbox preview line. */
   const preheader = text.split(/\n{2,}/)[1]?.replace(/\s+/g, " ").slice(0, 140) ?? "";
 
-  const totalLabel = template === "rejected" ? t.refund : template === "awaiting_payment" ? t.total : t.paid;
+  const totalLabel = template === "rejected" ? (b.payment.status === "paid" ? t.refund : t.total) : template === "awaiting_payment" || template === "requested" ? t.total : t.paid;
   const summary = [
     row(t.code, b.code),
     row(t.checkIn, fmtDate(b.checkIn, locale, "long")),

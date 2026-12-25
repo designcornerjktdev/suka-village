@@ -3,6 +3,7 @@ import type { Booking, BookingStatus, CreateInput, CreateResult, Guest, HistoryE
 import { bookingCode, isValidEmail, nightsOf, normalizePhone } from "@/lib/booking/format";
 import { quote } from "@/lib/booking/pricing";
 import { applyPromo } from "@/lib/booking/promo";
+import { withTemplateDefaults } from "@/lib/booking/notifications";
 import { db } from "./db";
 import { isUniqueViolation } from "./errors";
 import { bookingInclude, fromDay, toBooking, toDay, toRate } from "./mappers";
@@ -19,25 +20,29 @@ import { runTx, type Tx } from "./tx";
 
 export async function readSettings(tx: Tx | typeof db = db): Promise<Settings> {
   const row = await tx.settings.findUniqueOrThrow({ where: { id: 1 } });
-  return row.data as unknown as Settings;
+  return withTemplateDefaults(row.data as unknown as Settings);
 }
 
+/** How long an admin has to accept a website booking before it lapses. */
+export const REQUEST_HOURS = 24;
+
 /**
- * Pending bookings whose payment window has passed become expired and give
- * their nights (and any promo use) back. Runs at the start of every booking
+ * Requests the admin did not answer in time, and pending bookings whose
+ * payment window has passed, become expired; pending ones give their nights
+ * (and any promo use) back. Runs at the start of every booking
  * transaction and from the cron job, so a late cron never keeps a night
  * locked. Returns the codes it expired, for the `expired` email.
  */
 export async function expireLapsed(tx: Tx, now: Date): Promise<string[]> {
   const lapsed = await tx.booking.findMany({
-    where: { status: "pending", payment: { expiresAt: { lte: now } } },
-    select: { code: true },
+    where: { status: { in: ["pending", "requested"] }, payment: { expiresAt: { lte: now } } },
+    select: { code: true, status: true },
   });
-  for (const { code } of lapsed) {
+  for (const { code, status } of lapsed) {
     await tx.booking.update({ where: { code }, data: { status: "expired" } });
     await tx.payment.update({ where: { bookingCode: code }, data: { status: "expired" } });
     await releaseNights(tx, { bookingCode: code });
-    await tx.bookingEvent.create({ data: { bookingCode: code, by: "system", event: "Waktu pembayaran habis", at: now } });
+    await tx.bookingEvent.create({ data: { bookingCode: code, by: "system", event: status === "requested" ? "Tidak disetujui dalam 24 jam, pesanan kedaluwarsa" : "Waktu pembayaran habis", at: now } });
   }
   return lapsed.map((b) => b.code);
 }
@@ -105,6 +110,8 @@ export async function createBooking(input: CreateInput, opts: { now?: Date } = {
 
       const settings = await readSettings(tx);
       const paid = !!input.paid;
+      /* A website booking is a request: it holds no nights until an admin accepts it. */
+      const requested = !admin && !paid;
       const by = admin ? "admin" : "guest";
       const code = await freeCode(tx);
       const events: Prisma.BookingEventCreateWithoutBookingInput[] = [
@@ -115,7 +122,7 @@ export async function createBooking(input: CreateInput, opts: { now?: Date } = {
       await tx.booking.create({
         data: {
           code,
-          status: paid ? "confirmed" : "pending",
+          status: paid ? "confirmed" : requested ? "requested" : "pending",
           source: admin ? "admin" : "website",
           locale: input.locale,
           checkIn: fromDay(input.checkIn),
@@ -136,7 +143,8 @@ export async function createBooking(input: CreateInput, opts: { now?: Date } = {
               status: paid ? "paid" : "pending",
               /* Filled in by the payment step once the charge exists. */
               reference: "",
-              expiresAt: new Date(now.getTime() + settings.holdMinutes * 60_000),
+              /* A request: the admin's deadline. Reset to the payment window on accept. */
+              expiresAt: new Date(now.getTime() + (requested ? REQUEST_HOURS * 3600_000 : settings.holdMinutes * 60_000)),
               paidAt: paid ? now : null,
             },
           },
@@ -144,13 +152,15 @@ export async function createBooking(input: CreateInput, opts: { now?: Date } = {
         },
       });
 
-      const claimed = await claimNights(tx, units, nights, { bookingCode: code });
-      if (!claimed.ok) throw new Refused({ ok: false, error: "unavailable", units: claimed.units });
+      if (!requested) {
+        const claimed = await claimNights(tx, units, nights, { bookingCode: code });
+        if (!claimed.ok) throw new Refused({ ok: false, error: "unavailable", units: claimed.units });
+      }
 
       const row = await tx.booking.findUniqueOrThrow({ where: { code }, include: bookingInclude });
       return { ok: true as const, booking: toBooking(row) };
     });
-    await notifyChannel({ kind: "booking", code: result.booking.code, holds: true });
+    if (result.booking.status !== "requested") await notifyChannel({ kind: "booking", code: result.booking.code, holds: true });
     return result;
   } catch (e) {
     if (e instanceof Refused) return e.result;
@@ -169,13 +179,14 @@ export async function createBooking(input: CreateInput, opts: { now?: Date } = {
    "Terima" at once, or a webhook arriving twice, change the booking once. */
 
 export type TransitionResult =
-  | { ok: true; booking: Booking; templates: TemplateId[] }
-  | { ok: false; error: "state" | "not_found" | "invalid" };
+  /* `alsoRejected`: requests for the same room and nights, turned down because this one was confirmed (each owes a `rejected` email). */
+  | { ok: true; booking: Booking; templates: TemplateId[]; alsoRejected?: string[] }
+  | { ok: false; error: "state" | "not_found" | "invalid" | "unavailable" };
 
 type Actor = { by: HistoryEvent["by"]; adminId?: string };
 
 class Stop extends Error {
-  constructor(readonly error: "state" | "not_found" | "invalid") {
+  constructor(readonly error: "state" | "not_found" | "invalid" | "unavailable") {
     super(error);
   }
 }
@@ -190,7 +201,7 @@ async function transition(
   from: BookingStatus[],
   to: BookingStatus | null,
   actor: Actor,
-  apply: (tx: Tx) => Promise<{ event?: string; templates?: TemplateId[] }>,
+  apply: (tx: Tx) => Promise<{ event?: string; templates?: TemplateId[]; alsoRejected?: string[] }>,
   now = new Date(),
 ): Promise<TransitionResult> {
   try {
@@ -204,10 +215,10 @@ async function transition(
         ? (await tx.booking.updateMany({ where: { code, status: { in: from } }, data: { status: to } })).count
         : await tx.booking.count({ where: { code, status: { in: from } } });
       if (hit === 0) throw new Stop("state");
-      const { event, templates = [] } = await apply(tx);
+      const { event, templates = [], alsoRejected } = await apply(tx);
       if (event) await tx.bookingEvent.create({ data: { bookingCode: code, by: actor.by, adminId: actor.adminId ?? null, event, at: now } });
       const row = await tx.booking.findUniqueOrThrow({ where: { code }, include: bookingInclude });
-      return { ok: true as const, booking: toBooking(row), templates };
+      return { ok: true as const, booking: toBooking(row), templates, ...(alsoRejected?.length ? { alsoRejected } : {}) };
     });
   } catch (e) {
     if (e instanceof Stop) return { ok: false, error: e.error };
@@ -215,16 +226,46 @@ async function transition(
   }
 }
 
-/** The webhook said paid: the booking now waits for the admin. Idempotent. */
+/** Shown to the guest whose request lost the room to a booking that was paid. */
+export const CLASH_REASON = "Kamar sudah terisi untuk tanggal tersebut.";
+
+/**
+ * Once `code` is confirmed, other requests for any of its rooms on overlapping
+ * nights can never be accepted: reject them now, so those guests hear at once
+ * instead of waiting 24 hours. Not on accept: the accepted guest may still not
+ * pay, and then the others get their chance. Returns the codes rejected.
+ */
+async function rejectClashingRequests(tx: Tx, code: string, now: Date): Promise<string[]> {
+  const b = await tx.booking.findUniqueOrThrow({ where: { code }, include: { units: true } });
+  const clashing = await tx.booking.findMany({
+    where: {
+      code: { not: code },
+      status: "requested",
+      deletedAt: null,
+      checkIn: { lt: b.checkOut },
+      checkOut: { gt: b.checkIn },
+      units: { some: { unit: { in: b.units.map((u) => u.unit) } } },
+    },
+    select: { code: true },
+  });
+  for (const { code: other } of clashing) {
+    await tx.booking.update({ where: { code: other }, data: { status: "rejected", rejectReason: CLASH_REASON, refundOwed: false } });
+    await tx.payment.update({ where: { bookingCode: other }, data: { status: "expired" } });
+    await tx.bookingEvent.create({ data: { bookingCode: other, by: "system", event: `Ditolak otomatis: kamar sudah dibayar oleh pesanan ${code}`, at: now } });
+  }
+  return clashing.map((c) => c.code);
+}
+
+/** The webhook said paid: the admin accepted before, so the booking is now confirmed. Idempotent. */
 export async function markPaidByGateway(code: string, gatewayId: string, at: Date, now = at): Promise<TransitionResult> {
   const r = await transition(
     code,
     ["pending"],
-    "paid",
+    "confirmed",
     { by: "gateway" },
     async (tx) => {
       await tx.payment.update({ where: { bookingCode: code }, data: { status: "paid", paidAt: at, gatewayId } });
-      return { event: "Pembayaran diterima, menunggu konfirmasi admin", templates: ["payment_received"] };
+      return { event: "Pembayaran diterima, pesanan terkonfirmasi", templates: ["confirmed"], alsoRejected: await rejectClashingRequests(tx, code, now) };
     },
     now,
   );
@@ -239,23 +280,58 @@ export async function markPaidByGateway(code: string, gatewayId: string, at: Dat
   return r;
 }
 
+/** Old flow: accept a booking the guest already paid. */
 export const confirm = (code: string, adminId: string, now?: Date) =>
-  transition(code, ["paid"], "confirmed", { by: "admin", adminId }, async () => ({ event: "Pesanan diterima admin", templates: ["confirmed"] }), now);
+  transition(code, ["paid"], "confirmed", { by: "admin", adminId }, async (tx) => ({ event: "Pesanan diterima admin", templates: ["confirmed"], alsoRejected: await rejectClashingRequests(tx, code, now ?? new Date()) }), now);
+
+/**
+ * The admin accepts a request: its nights are claimed now (refused with
+ * "unavailable" if someone else took them meanwhile) and the payment window
+ * starts. The caller opens the charge and emails `awaiting_payment`.
+ */
+export async function approve(code: string, adminId: string, now = new Date()): Promise<TransitionResult> {
+  const r = await transition(
+    code,
+    ["requested"],
+    "pending",
+    { by: "admin", adminId },
+    async (tx) => {
+      const b = await tx.booking.findUniqueOrThrow({ where: { code }, include: { units: true } });
+      const claimed = await claimNights(tx, b.units.map((u) => u.unit as UnitId), nightsOf(toDay(b.checkIn), toDay(b.checkOut)), { bookingCode: code });
+      if (!claimed.ok) throw new Stop("unavailable");
+      const settings = await readSettings(tx);
+      await tx.payment.update({ where: { bookingCode: code }, data: { expiresAt: new Date(now.getTime() + settings.holdMinutes * 60_000) } });
+      return { event: "Pesanan disetujui admin, menunggu pembayaran" };
+    },
+    now,
+  ).catch((e) => {
+    /* Lost a race for the same night to another booking. */
+    if (isUniqueViolation(e)) return { ok: false as const, error: "unavailable" as const };
+    throw e;
+  });
+  if (r.ok) await notifyChannel({ kind: "booking", code, holds: true });
+  return r;
+}
 
 export async function reject(code: string, reason: string, adminId: string, now?: Date) {
   const why = reason.trim();
-  return released(code, await transition(
+  /* A request held no nights: nothing to give back to the channel. */
+  const wasRequest = (await db.booking.findUnique({ where: { code }, select: { status: true } }))?.status === "requested";
+  const r = await transition(
     code,
-    ["paid"],
+    ["requested", "paid"],
     "rejected",
     { by: "admin", adminId },
     async (tx) => {
-      await tx.booking.update({ where: { code }, data: { rejectReason: why || null, refundOwed: true } });
+      const payment = await tx.payment.findUniqueOrThrow({ where: { bookingCode: code } });
+      if (payment.status === "pending") await tx.payment.update({ where: { bookingCode: code }, data: { status: "expired" } });
+      await tx.booking.update({ where: { code }, data: { rejectReason: why || null, refundOwed: payment.status === "paid" } });
       await releaseNights(tx, { bookingCode: code });
       return { event: `Pesanan ditolak admin${why ? `: ${why}` : ""}`, templates: ["rejected"] };
     },
     now,
-  ));
+  );
+  return wasRequest ? r : released(code, r);
 }
 
 /** Tells the channel (BookandLink, later) that a booking gave its nights back. */
@@ -264,10 +340,10 @@ async function released(code: string, r: TransitionResult): Promise<TransitionRe
   return r;
 }
 
-/** Guest: only while unpaid (after paying, they ask the property). Admin: until arrival.
-    System: an unpaid booking whose payment could not be opened. */
+/** Guest: only while unpaid, including a request (after paying, they ask the property).
+    Admin: until arrival. System: an unpaid booking whose payment could not be opened. */
 export async function cancel(code: string, by: "guest" | "admin" | "system", reason?: string, adminId?: string, now?: Date) {
-  const from: BookingStatus[] = by === "admin" ? ["pending", "paid", "confirmed"] : ["pending"];
+  const from: BookingStatus[] = by === "admin" ? ["requested", "pending", "paid", "confirmed"] : ["requested", "pending"];
   const why = reason?.trim();
   return released(code, await transition(
     code,
@@ -306,7 +382,7 @@ export function markPaidManually(code: string, note: string, adminId: string, no
     async (tx) => {
       const payment = await tx.payment.findUniqueOrThrow({ where: { bookingCode: code } });
       await tx.payment.update({ where: { bookingCode: code }, data: { method: "manual", status: "paid", paidAt: now, reference: n || payment.reference } });
-      return { event: `Dibayar di luar gateway dan dikonfirmasi${n ? `: ${n}` : ""}`, templates: ["confirmed"] };
+      return { event: `Dibayar di luar gateway dan dikonfirmasi${n ? `: ${n}` : ""}`, templates: ["confirmed"], alsoRejected: await rejectClashingRequests(tx, code, now) };
     },
     now,
   );
@@ -314,7 +390,7 @@ export function markPaidManually(code: string, note: string, adminId: string, no
 
 export type GuestPatch = { guest: Guest; guests: number; notes?: string };
 
-const ANY: BookingStatus[] = ["pending", "paid", "confirmed", "rejected", "checked_in", "completed", "cancelled", "expired"];
+const ANY: BookingStatus[] = ["requested", "pending", "paid", "confirmed", "rejected", "checked_in", "completed", "cancelled", "expired"];
 
 /** Corrects who the booking is for. Dates, rooms and price are not editable (cancel and book again). */
 export async function updateGuest(code: string, patch: GuestPatch, adminId: string): Promise<TransitionResult> {

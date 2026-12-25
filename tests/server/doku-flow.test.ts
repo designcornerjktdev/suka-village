@@ -13,6 +13,7 @@ import { CHARGE_GRACE_MS } from "@/lib/server/payments/charges";
 import { createAdmin } from "@/lib/server/admins";
 import { setAdminAlertTransport } from "@/lib/server/mail";
 import { snapTimestamp } from "@/lib/server/payments/doku/snap";
+import { acceptAnswer } from "../accept";
 import { resetDb } from "../setup";
 
 let fake: ReturnType<typeof installFakeDoku>;
@@ -33,7 +34,7 @@ async function book(method = "va_bca") {
       locale: "id",
     }),
   );
-  return (await res.json()) as { ok: boolean; error?: string; booking: { code: string; payment: { reference: string; gatewayId?: string; amount: number } }; token: string };
+  return (await acceptAnswer(await res.json())) as { ok: boolean; error?: string; booking: { code: string; payment: { reference: string; gatewayId?: string; amount: number } }; token: string };
 }
 
 /** DOKU's two steps: get a token from us, then POST the payment. */
@@ -93,15 +94,7 @@ describe("booking opens a VA and emails the instructions", () => {
     expect(r.ok).toBe(true);
     expect(r.booking.payment.reference).toMatch(/^19008\d{11}$/);
     const n = await db.notification.findMany({ where: { bookingCode: r.booking.code } });
-    expect(n.map((x) => x.template)).toEqual(["awaiting_payment"]);
-  });
-
-  it("if DOKU refuses, the booking is cancelled and the nights released", async () => {
-    fake = installFakeDoku({ respond: (c) => (c.path.endsWith("create-va") ? { status: 500, body: { responseCode: "5002700", responseMessage: "General Error" } } : undefined) });
-    const r = await book();
-    expect(r).toMatchObject({ ok: false, error: "payment" });
-    expect(await db.night.count()).toBe(0);
-    expect((await db.booking.findFirstOrThrow()).status).toBe("cancelled");
+    expect(n.map((x) => x.template)).toEqual(["requested", "awaiting_payment"]);
   });
 
   it("a method not built yet is refused before anything is held", async () => {
@@ -112,20 +105,20 @@ describe("booking opens a VA and emails the instructions", () => {
 });
 
 describe("payment notification", () => {
-  it("paid → waiting for the admin, payment_received emailed, SNAP success answer", async () => {
+  it("paid → confirmed (the admin accepted before), confirmed emailed, SNAP success answer", async () => {
     const r = await book();
     const res = await dokuNotifies(vaPaid(r.booking));
     expect(res.status).toBe(200);
     expect((await res.json()).responseCode).toBe("2002500");
     const b = await findBooking(r.booking.code);
-    expect(b?.status).toBe("paid");
-    expect(b?.notifications.map((n) => n.template)).toEqual(["awaiting_payment", "payment_received"]);
+    expect(b?.status).toBe("confirmed");
+    expect(b?.notifications.map((n) => n.template)).toEqual(["requested", "awaiting_payment", "confirmed"]);
   });
 
   it("accepted on the bare notification URL too", async () => {
     const r = await book();
     expect((await dokuNotifies(vaPaid(r.booking), { path: "/api/webhooks/doku" })).status).toBe(200);
-    expect((await findBooking(r.booking.code))?.status).toBe("paid");
+    expect((await findBooking(r.booking.code))?.status).toBe("confirmed");
   });
 
   it("the same notification twice: one change, one email", async () => {
@@ -133,7 +126,7 @@ describe("payment notification", () => {
     await dokuNotifies(vaPaid(r.booking));
     expect((await dokuNotifies(vaPaid(r.booking))).status).toBe(200);
     const b = await findBooking(r.booking.code);
-    expect(b?.notifications.filter((n) => n.template === "payment_received")).toHaveLength(1);
+    expect(b?.notifications.filter((n) => n.template === "confirmed")).toHaveLength(1);
     expect(b?.history.filter((h) => h.by === "gateway")).toHaveLength(1);
   });
 
@@ -210,9 +203,9 @@ describe("an old charge paid after the method was changed (review I1)", () => {
     );
     expect(res.status).toBe(200);
     const b = await findBooking(r.booking.code);
-    expect(b?.status).toBe("paid");
+    expect(b?.status).toBe("confirmed");
     expect(b?.payment.method).toBe("dana");
-    expect(b?.notifications.map((n) => n.template)).toContain("payment_received");
+    expect(b?.notifications.map((n) => n.template)).toContain("confirmed");
   });
 });
 
@@ -231,7 +224,7 @@ describe("a payment in the last seconds (review I2)", () => {
     /* The hold has 4 minutes left: the guest paid as the VA closed, DOKU notifies now. */
     await db.payment.update({ where: { bookingCode: r.booking.code }, data: { expiresAt: new Date(Date.now() + 4 * 60_000) } });
     expect((await dokuNotifies(vaPaid({ code: r.booking.code, payment: { reference: p.reference, gatewayId: p.gatewayId!, amount: p.amount } }))).status).toBe(200);
-    expect((await findBooking(r.booking.code))?.status).toBe("paid");
+    expect((await findBooking(r.booking.code))?.status).toBe("confirmed");
   });
 });
 
@@ -269,7 +262,7 @@ describe("guest actions on the order page", () => {
     fake = installFakeDoku({ respond: (c) => (c.path === "/orders/v1.0/transfer-va/status" ? { body: { responseCode: "2002600", virtualAccountData: { paymentFlagStatus: "00" } } } : undefined) });
     const r = await book();
     const body = await (await checkPayment(post(`/api/bookings/${r.booking.code}/check-payment?t=${r.token}`, {}), ctx(r.booking.code))).json();
-    expect(body.status).toBe("paid");
+    expect(body.status).toBe("confirmed");
   });
 
   it("guest cancel closes the VA at DOKU", async () => {

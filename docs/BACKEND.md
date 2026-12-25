@@ -77,31 +77,50 @@ simplest double-booking guard), `payments`, `notifications`, `booking_events`,
 
 ### Status machine
 
-**Money first, then a person.** The guest pays; the booking only becomes a
-stay once an admin has accepted it.
+**A person first, then money** (changed 25 Dec 2026; it was "money first").
+A website booking is a request; the guest pays only after an admin accepts
+it, and the payment confirms it.
 
 ```
-            ┌──────── expired    (hold ran out, unpaid)
-pending ────┼──────── cancelled  (guest/admin, unpaid)
-            └─► paid ─┬─► confirmed ──► checked_in ──► completed
-              (waiting │        └────► cancelled (admin; refund outside)
-               for the └─► rejected   (admin; REFUND OWED)
-               admin)
+             ┌──────── expired    (no answer in 24 h)
+requested ───┼──────── rejected   (admin; nothing paid, no refund)
+             ├──────── cancelled  (guest/admin)
+             └─► pending ─┬──────── expired    (payment window ran out)
+          (admin accepts: │──────── cancelled  (guest/admin, unpaid)
+           nights claimed,└─► confirmed ──► checked_in ──► completed
+           charge opened)  (paid)     └────► cancelled (admin; refund outside)
 ```
 
-- `paid` means **paid and waiting for the admin**. It is the only state that
-  is the admin's turn; the list opens on it and the sidebar badge counts it.
+- `requested` is the admin's turn: the list opens on it ("Perlu disetujui")
+  and the admins get an email alert when it is made. It holds **no nights**:
+  two requests for the same dates may both wait, and the second one to be
+  accepted is refused with `unavailable` (409). A new request is still
+  refused if its nights are already held. It counts as a promo use.
+- It lapses after `REQUEST_HOURS` (24, lib/server/bookings.ts), stored in
+  `payment.expiresAt` until accepted.
+- **Terima** (`POST .../confirm`) on a request: claims the nights, resets
+  `payment.expiresAt` to `settings.holdMinutes` from now, opens the DOKU
+  charge (if DOKU refuses, the booking stays `pending` and the guest picks
+  another method on the order page) and emails `awaiting_payment`. The
+  charge is opened without the guest's IP (an optional e-wallet header).
+- The payment webhook (or "Saya sudah bayar") moves `pending` straight to
+  `confirmed` and emails `confirmed`.
+- **Clashing requests.** When a booking is confirmed (webhook, "Saya sudah
+  bayar", "Sudah dibayar manual", or Terima on an old `paid` one), every
+  other `requested` booking for any of its rooms on overlapping nights is
+  rejected in the same transaction (`rejectClashingRequests`, reason
+  `CLASH_REASON`, by `system`) and emailed `rejected`. Not on accept: if the
+  accepted guest never pays, the others can still be accepted. The admin sees
+  clashes before deciding (`clashesOf` in occupancy.ts): a tag in the list
+  and a banner on the booking.
 - `pending`, `paid`, `confirmed`, `checked_in`, `completed` **occupy** their
-  nights. `rejected`, `cancelled`, `expired` release them.
-- A pending booking holds its nights until `payment.expiresAt`
-  (`settings.holdMinutes`, default 60). Run a job every minute that expires
-  lapsed holds and emails `expired`; also treat `pending && expiresAt <= now`
-  as expired on every read (`effectiveStatus` in occupancy.ts).
-- A booking the admin enters by hand as already paid, or marks paid by hand,
-  goes straight to `confirmed`: the admin has seen the money.
-- There is no time limit on the admin's decision in the prototype. Consider a
-  reminder to the admin (and an SLA shown to the guest) if bookings sit in
-  `paid` for long.
+  nights. `requested`, `rejected`, `cancelled`, `expired` do not.
+- The expire job and every read treat `requested`/`pending` with
+  `expiresAt <= now` as expired (`effectiveStatus` in occupancy.ts).
+- A booking the admin enters by hand is `pending` (nights held) or, if
+  already paid, `confirmed`; "Sudah dibayar manual" confirms a pending one.
+- `paid` (paid, waiting for the admin) is the old flow, kept only for
+  bookings made before the change: Terima confirms it, Tolak owes a refund.
 
 ---
 
@@ -122,14 +141,14 @@ same return shapes.
 | `checkPayment` | `POST /api/bookings/:code/check-payment` | Ask the gateway for the charge status (the webhook is still the source of truth). |
 | `changePaymentMethod` | `POST /api/bookings/:code/payment-method` | Cancel the old charge, create a new one; keep the original `expiresAt`. |
 | `cancelBooking` (guest) | `POST /api/bookings/:code/cancel` | Only while `pending` (after paying, the guest asks the property). Release nights, email `cancelled`. |
-| — | `POST /api/webhooks/payment` | **Verify the gateway signature / callback token.** Idempotent (the same event can arrive twice). On paid: status `paid` (= waiting for the admin), `paidAt`, email `payment_received`. On expired/failed: `expired`, email `expired`. `simulateGateway()` in api.ts is the prototype stand-in for this — delete it. |
+| — | `POST /api/webhooks/payment` | **Verify the gateway signature / callback token.** Idempotent (the same event can arrive twice). On paid: `pending` → `confirmed` (the admin accepted before), `paidAt`, email `confirmed`. On expired/failed: `expired`, email `expired`. `simulateGateway()` in api.ts is the prototype stand-in for this — delete it. |
 
 ### Admin (authenticated, see §6)
 
 | Function | Endpoint |
 |---|---|
 | `useBookings` | `GET /api/admin/bookings?group&unit&q` (paginate; groups: review, unpaid, confirmed, done, closed) |
-| `confirmBooking` | `POST /api/admin/bookings/:code/confirm` — only from `paid`; emails `confirmed` |
+| `confirmBooking` | `POST /api/admin/bookings/:code/confirm` — "Terima": from `requested` accepts (nights, charge, `awaiting_payment`; 409 `unavailable` if taken); from `paid` (old flow) confirms |
 | `rejectBooking` | `POST /api/admin/bookings/:code/reject {reason}` — only from `paid`; releases nights; emails `rejected`; **flags a refund** |
 | `setBookingStatus` | `PATCH /api/admin/bookings/:code/status` (check-in only from the arrival day; check-out) |
 | `markPaidManually` | `POST /api/admin/bookings/:code/mark-paid` (transfer/cash; pays **and** confirms) |
@@ -212,8 +231,9 @@ exactly this HTML (`MessagePreview.tsx`).
 
 | Template | Trigger |
 |---|---|
-| `awaiting_payment` | booking created |
-| `payment_received` | payment webhook paid: "we have your payment, reviewing" |
+| `awaiting_payment` | admin accepts a request (or books unpaid by hand): how to pay |
+| `requested` | website booking made: "received, reviewing, nothing to pay yet" |
+| `payment_received` | old flow only (paid before the admin accepted) |
 | `confirmed` | admin accepts / admin marks paid by hand |
 | `rejected` | admin rejects (carries `{alasan}`, promises the refund) |
 | `expired` | hold job or gateway expiry |

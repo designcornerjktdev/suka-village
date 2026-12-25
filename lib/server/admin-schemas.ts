@@ -71,7 +71,7 @@ export const rateBody = z.object({
 });
 
 const template = z.object({ subject: bilingual, email: bilingual });
-const TEMPLATE_IDS = ["awaiting_payment", "payment_received", "confirmed", "rejected", "expired", "cancelled", "reminder"] as const;
+const TEMPLATE_IDS = ["requested", "awaiting_payment", "payment_received", "confirmed", "rejected", "expired", "cancelled", "reminder"] as const;
 const METHOD_IDS = ["qris", "va_bca", "va_bni", "va_bri", "va_mandiri", "gopay", "ovo", "dana", "shopeepay", "card", "manual"] as const;
 
 export const settingsBody = z.object({

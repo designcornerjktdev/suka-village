@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/server/db";
 import { seedDatabase } from "@/lib/server/seed-db";
 import {
+  approve,
   cancel,
+  expireLapsed,
   checkIn,
   checkOut,
   confirm,
@@ -15,6 +17,7 @@ import {
   updateGuest,
 } from "@/lib/server/bookings";
 import type { CreateInput } from "@/lib/booking/types";
+import { runTx } from "@/lib/server/tx";
 import { resetDb } from "../setup";
 
 const NOW = new Date("2027-03-01T03:00:00Z");
@@ -31,24 +34,36 @@ const input = (over: Partial<CreateInput> = {}): CreateInput => ({
   ...over,
 });
 
-async function pending(over: Partial<CreateInput> = {}) {
+async function requested(over: Partial<CreateInput> = {}) {
   const r = await createBooking(input(over), { now: NOW });
   if (!r.ok) throw new Error(`setup: ${r.error}`);
   return r.booking.code;
 }
+/** Accepted by the admin: nights held, waiting for the payment. */
+async function pending(over: Partial<CreateInput> = {}) {
+  const code = await requested(over);
+  const r = await approve(code, ADMIN, NOW);
+  if (!r.ok) throw new Error(`setup approve: ${r.error}`);
+  return code;
+}
+/** Old flow: paid before the admin looked (bookings made before the change). */
 async function paid() {
   const code = await pending();
-  const r = await markPaidByGateway(code, "doku-1", NOW);
-  if (!r.ok) throw new Error("setup paid");
+  await db.booking.update({ where: { code }, data: { status: "paid" } });
+  await db.payment.update({ where: { bookingCode: code }, data: { status: "paid", paidAt: NOW, gatewayId: "doku-1" } });
   return code;
 }
 async function confirmed() {
-  const code = await paid();
-  await confirm(code, ADMIN);
+  const code = await pending();
+  const r = await markPaidByGateway(code, "doku-1", NOW);
+  if (!r.ok) throw new Error("setup confirmed");
   return code;
 }
-/** The nights are free again: another booking for them succeeds. */
-const nightsFree = async () => (await createBooking(input(), { now: NOW })).ok;
+/** The nights are free again: another booking for them can be accepted. */
+const nightsFree = async () => {
+  const r = await createBooking(input(), { now: NOW });
+  return r.ok && (await approve(r.booking.code, ADMIN, NOW)).ok;
+};
 
 beforeEach(async () => {
   await resetDb();
@@ -56,14 +71,100 @@ beforeEach(async () => {
   await db.rate.updateMany({ data: { bookable: true } });
 });
 
+describe("request", () => {
+  it("a website booking is a request: nothing held, nothing to pay yet, 24 hours for the admin", async () => {
+    const code = await requested();
+    const b = await db.booking.findUniqueOrThrow({ where: { code }, include: { payment: true } });
+    expect(b.status).toBe("requested");
+    expect(b.payment?.expiresAt.getTime()).toBe(NOW.getTime() + 24 * 3600_000);
+    expect(await db.night.count({ where: { bookingCode: code } })).toBe(0);
+    /* Two requests for the same nights may both wait. */
+    expect((await createBooking(input(), { now: NOW })).ok).toBe(true);
+  });
+
+  it("approve claims the nights and starts the payment window", async () => {
+    const code = await requested();
+    const r = await approve(code, ADMIN, NOW);
+    expect(r.ok && r.booking.status).toBe("pending");
+    expect(r.ok && r.booking.payment.expiresAt).toBe(new Date(NOW.getTime() + 60 * 60_000).toISOString());
+    expect(r.ok && r.booking.history.at(-1)).toMatchObject({ by: "admin", event: "Pesanan disetujui admin, menunggu pembayaran" });
+    expect(await db.night.count({ where: { bookingCode: code } })).toBeGreaterThan(0);
+    expect(await approve(code, ADMIN, NOW)).toEqual({ ok: false, error: "state" });
+  });
+
+  it("approve is refused once another booking took the nights", async () => {
+    const first = await requested();
+    const second = await requested();
+    await approve(first, ADMIN, NOW);
+    expect(await approve(second, ADMIN, NOW)).toEqual({ ok: false, error: "unavailable" });
+    expect((await db.booking.findUniqueOrThrow({ where: { code: second } })).status).toBe("requested");
+  });
+
+  it("reject a request: no refund owed", async () => {
+    const code = await requested();
+    const r = await reject(code, "Penuh", ADMIN);
+    expect(r.ok && r.booking.status).toBe("rejected");
+    expect(r.ok && r.booking.payment.status).toBe("expired");
+    expect((await db.booking.findUniqueOrThrow({ where: { code } })).refundOwed).toBe(false);
+  });
+
+  it("a request nobody answers lapses after 24 hours", async () => {
+    const code = await requested();
+    expect(await runTx((tx) => expireLapsed(tx, new Date(NOW.getTime() + 23 * 3600_000)))).toEqual([]);
+    expect(await runTx((tx) => expireLapsed(tx, new Date(NOW.getTime() + 24 * 3600_000)))).toEqual([code]);
+    expect((await db.booking.findUniqueOrThrow({ where: { code } })).status).toBe("expired");
+  });
+
+  it("the guest may cancel a request", async () => {
+    const r = await cancel(await requested(), "guest");
+    expect(r.ok && r.booking.status).toBe("cancelled");
+  });
+});
+
+describe("clashing requests", () => {
+  it("accepting one leaves the others waiting; once it is paid they are rejected, with no refund", async () => {
+    const a = await requested();
+    const b = await requested({ checkIn: "2027-03-11", checkOut: "2027-03-13" });
+    const c = await requested({ units: ["familyCabin"] });
+    const d = await requested({ checkIn: "2027-03-12", checkOut: "2027-03-14" });
+    await approve(a, ADMIN, NOW);
+    expect((await db.booking.findUniqueOrThrow({ where: { code: b } })).status).toBe("requested");
+    const r = await markPaidByGateway(a, "doku-1", NOW);
+    expect(r.ok && r.alsoRejected).toEqual([b]);
+    const lost = await db.booking.findUniqueOrThrow({ where: { code: b }, include: { events: true, payment: true } });
+    expect(lost).toMatchObject({ status: "rejected", rejectReason: "Kamar sudah terisi untuk tanggal tersebut.", refundOwed: false });
+    expect(lost.payment?.status).toBe("expired");
+    expect(lost.events.at(-1)).toMatchObject({ by: "system", event: `Ditolak otomatis: kamar sudah dibayar oleh pesanan ${a}` });
+    /* Another room, or a stay that starts on the checkout day, is untouched. */
+    expect((await db.booking.findUniqueOrThrow({ where: { code: c } })).status).toBe("requested");
+    expect((await db.booking.findUniqueOrThrow({ where: { code: d } })).status).toBe("requested");
+  });
+
+  it("an accepted guest who never pays: the others stay open and can be accepted", async () => {
+    const a = await requested();
+    const b = await requested();
+    await approve(a, ADMIN, NOW);
+    expect(await approve(b, ADMIN, NOW)).toEqual({ ok: false, error: "unavailable" });
+    const later = new Date(NOW.getTime() + 61 * 60_000);
+    expect((await approve(b, ADMIN, later)).ok).toBe(true);
+  });
+
+  it("marking paid by hand rejects the clashing requests too", async () => {
+    const b = await requested();
+    const a = await pending();
+    const r = await markPaidManually(a, "Transfer", ADMIN, NOW);
+    expect(r.ok && r.alsoRejected).toEqual([b]);
+  });
+});
+
 describe("markPaidByGateway", () => {
-  it("pending → paid, waiting for the admin", async () => {
+  it("pending → confirmed: the admin already accepted", async () => {
     const code = await pending();
     const r = await markPaidByGateway(code, "doku-1", NOW);
-    expect(r.ok && r.booking.status).toBe("paid");
+    expect(r.ok && r.booking.status).toBe("confirmed");
     expect(r.ok && r.booking.payment).toMatchObject({ status: "paid", gatewayId: "doku-1", paidAt: NOW.toISOString() });
-    expect(r.ok && r.templates).toEqual(["payment_received"]);
-    expect(r.ok && r.booking.history.at(-1)).toMatchObject({ by: "gateway", event: "Pembayaran diterima, menunggu konfirmasi admin" });
+    expect(r.ok && r.templates).toEqual(["confirmed"]);
+    expect(r.ok && r.booking.history.at(-1)).toMatchObject({ by: "gateway", event: "Pembayaran diterima, pesanan terkonfirmasi" });
   });
 
   it("twice changes the status once and asks for no second email", async () => {
@@ -81,7 +182,7 @@ describe("markPaidByGateway", () => {
   });
 });
 
-describe("admin decision", () => {
+describe("admin decision (old flow, paid first)", () => {
   it("confirm only from paid", async () => {
     expect(await confirm(await pending({ units: ["singleCabin"] }), ADMIN)).toEqual({ ok: false, error: "state" });
     const r = await confirm(await paid(), ADMIN);

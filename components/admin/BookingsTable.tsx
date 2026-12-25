@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowRight, Clock, Plus, Search } from "lucide-react";
+import { ArrowRight, Clock, Plus, Search, TriangleAlert } from "lucide-react";
 import Decision from "./Decision";
 import { Empty, PageHeader, Select, Sheet, SheetFooter, StatusPill, toast } from "./ui";
 import { dict } from "@/content/dict";
 import { useBookings, useBookingsLoaded, useNow, useRoomName, useRooms } from "@/lib/booking/hooks";
 import { createBooking } from "@/lib/booking/api";
+import { clashesOf } from "@/lib/booking/occupancy";
 import { addDays, fmtDate, fmtDateTime, formatPhone, idr, isValidEmail, normalizePhone, todayISO } from "@/lib/booking/format";
 import { STATUS_GROUP, type Booking, type StatusGroup, type UnitId } from "@/lib/booking/types";
 
@@ -48,7 +49,7 @@ export default function BookingsTable() {
      "Semua". Decided once the bookings have loaded (on a fresh page load the
      list is empty at first), then kept until the admin picks another tab. */
   const loaded = useBookingsLoaded();
-  const tab: Tab = picked ?? (bookings.some((b) => b.status === "paid") ? "review" : "all");
+  const tab: Tab = picked ?? (bookings.some((b) => STATUS_GROUP[b.status] === "review") ? "review" : "all");
   if (picked === null && loaded) setTab(tab);
   const [unit, setUnit] = useState<"all" | UnitId>("all");
   const [q, setQ] = useState("");
@@ -80,8 +81,8 @@ export default function BookingsTable() {
     return list.sort((a, b) => {
       if (tab === "review") return paidAt(a).localeCompare(paidAt(b));
       if (tab === "confirmed") return a.checkIn.localeCompare(b.checkIn);
-      const wa = a.status === "paid" ? 0 : 1;
-      const wb = b.status === "paid" ? 0 : 1;
+      const wa = STATUS_GROUP[a.status] === "review" ? 0 : 1;
+      const wb = STATUS_GROUP[b.status] === "review" ? 0 : 1;
       return wa - wb || b.createdAt.localeCompare(a.createdAt);
     });
   }, [bookings, tab, unit, q]);
@@ -141,7 +142,7 @@ export default function BookingsTable() {
             </thead>
             <tbody>
               {rows.map((b) => (
-                <tr key={b.code} data-waiting={b.status === "paid" ? "true" : undefined}>
+                <tr key={b.code} data-waiting={b.status === "paid" || b.status === "requested" ? "true" : undefined}>
                   <td data-label="Kode">
                     <Link href={`/admin/bookings/${b.code}`} className="ad-code tnum">
                       {b.code}
@@ -172,10 +173,17 @@ export default function BookingsTable() {
                           menunggu {since(b.payment.paidAt, now)}
                         </small>
                       ) : null}
+                      {b.status === "requested" ? (
+                        <small className="ad-wait tnum">
+                          <Clock size={12} strokeWidth={1.8} aria-hidden="true" />
+                          menunggu {since(b.createdAt, now)}
+                        </small>
+                      ) : null}
+                      <ClashTag booking={b} all={bookings} />
                     </div>
                   </td>
                   <td data-label="Tindakan" className="ad-end">
-                    {b.status === "paid" ? (
+                    {b.status === "requested" || b.status === "paid" ? (
                       <Decision booking={b} compact />
                     ) : (
                       <Link href={`/admin/bookings/${b.code}`} className="ad-link">
@@ -194,6 +202,18 @@ export default function BookingsTable() {
 
       <ManualBooking open={manual} onClose={() => setManual(false)} />
     </>
+  );
+}
+
+/** A request that wants the same room and nights as another booking, said in words. */
+function ClashTag({ booking, all }: { booking: Booking; all: Booking[] }) {
+  const { holders, requests } = clashesOf(booking, all);
+  if (!holders.length && !requests.length) return null;
+  return (
+    <small className="ad-clash">
+      <TriangleAlert size={12} strokeWidth={1.8} aria-hidden="true" />
+      {holders.length ? "Kamar sudah terisi" : `Bentrok dengan ${requests.length} pengajuan lain`}
+    </small>
   );
 }
 

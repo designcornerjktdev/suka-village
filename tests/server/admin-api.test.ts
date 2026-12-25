@@ -3,7 +3,7 @@ import { db } from "@/lib/server/db";
 import { seedDatabase } from "@/lib/server/seed-db";
 import { createAdmin } from "@/lib/server/admins";
 import { ADMIN_COOKIE, login } from "@/lib/server/auth";
-import { createBooking as createServerBooking, markPaidByGateway } from "@/lib/server/bookings";
+import { createBooking as createServerBooking } from "@/lib/server/bookings";
 import * as bookings from "@/app/api/admin/bookings/route";
 import * as booking from "@/app/api/admin/bookings/[code]/route";
 import * as confirm from "@/app/api/admin/bookings/[code]/confirm/route";
@@ -54,11 +54,24 @@ const input = (over: Partial<CreateInput> = {}): CreateInput => ({
   locale: "id",
   ...over,
 });
-async function paidBooking(over: Partial<CreateInput> = {}) {
+/** A website booking: a request waiting for the admin, holding no nights. */
+async function requestBooking(over: Partial<CreateInput> = {}) {
   const r = await createServerBooking(input(over));
   if (!r.ok) throw new Error(r.error);
-  await markPaidByGateway(r.booking.code, "g", new Date());
   return r.booking.code;
+}
+/** An admin's unpaid booking: pending, nights held. */
+async function heldBooking(over: Partial<CreateInput> = {}) {
+  const r = await createServerBooking(input({ source: "admin", ...over }));
+  if (!r.ok) throw new Error(r.error);
+  return r.booking.code;
+}
+/** Old flow: paid before the admin looked (bookings made before the change). */
+async function paidBooking(over: Partial<CreateInput> = {}) {
+  const code = await heldBooking(over);
+  await db.booking.update({ where: { code }, data: { status: "paid" } });
+  await db.payment.update({ where: { bookingCode: code }, data: { status: "paid", paidAt: new Date(), gatewayId: "g" } });
+  return code;
 }
 
 beforeEach(async () => {
@@ -118,7 +131,7 @@ describe("every admin route needs a session", () => {
 describe("bookings", () => {
   it("list: every booking with its status as it is now, deleted ones gone, paidCount for the sidebar badge", async () => {
     const paid = await paidBooking();
-    const lapsed = await createServerBooking(input({ units: ["singleCabin"] }), { now: new Date(Date.now() - 2 * 3600_000) });
+    const lapsed = await createServerBooking(input({ units: ["singleCabin"], source: "admin" }), { now: new Date(Date.now() - 2 * 3600_000) });
     const body = await (await call(bookings.GET, "GET", "/api/admin/bookings")).json();
     expect(body.paidCount).toBe(1);
     const byCode = Object.fromEntries(body.bookings.map((b: { code: string; status: string }) => [b.code, b.status]));
@@ -132,6 +145,47 @@ describe("bookings", () => {
     expect(body.ok).toBe(true);
     expect(body.booking).toMatchObject({ source: "admin", status: "confirmed" });
     expect(await db.notification.findMany({ where: { bookingCode: body.booking.code }, select: { template: true } })).toEqual([{ template: "confirmed" }]);
+  });
+
+  it("accepting a request takes its nights, opens the charge and emails how to pay", async () => {
+    const code = await requestBooking();
+    const res = await call(confirm.POST, "POST", "/x", {}, { code });
+    expect(res.status).toBe(200);
+    const b = await res.json();
+    expect(b.status).toBe("pending");
+    expect(b.payment.reference).not.toBe("");
+    expect(await db.night.count({ where: { bookingCode: code } })).toBe(2);
+    expect((await db.notification.findMany({ where: { bookingCode: code }, select: { template: true } })).map((n) => n.template)).toEqual(["awaiting_payment"]);
+    expect((await call(confirm.POST, "POST", "/x", {}, { code })).status).toBe(409);
+  });
+
+  it("a request whose nights were taken meanwhile cannot be accepted: 409 unavailable", async () => {
+    const code = await requestBooking();
+    await heldBooking({ units: ["mainVilla"], checkIn: "2027-03-11", checkOut: "2027-03-13" });
+    const res = await call(confirm.POST, "POST", "/x", {}, { code });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ ok: false, error: "unavailable" });
+  });
+
+  it("if DOKU refuses the charge, the booking stays accepted and the history says so", async () => {
+    installFakeDoku({ respond: (c) => (c.path.endsWith("create-va") ? { status: 500, body: { responseCode: "5002700", responseMessage: "General Error" } } : undefined) });
+    const code = await requestBooking({ method: "va_bca" });
+    const b = await (await call(confirm.POST, "POST", "/x", {}, { code })).json();
+    expect(b.status).toBe("pending");
+    expect(b.history.at(-1).event).toMatch(/Tagihan DOKU gagal dibuat/);
+  });
+
+  it("marking paid by hand emails `rejected` to the clashing requests", async () => {
+    const other = await requestBooking({ checkIn: "2027-03-11", checkOut: "2027-03-13" });
+    const code = await heldBooking();
+    expect((await (await call(markPaid.POST, "POST", "/x", { note: "Transfer" }, { code })).json()).status).toBe("confirmed");
+    expect((await db.notification.findMany({ where: { bookingCode: other }, select: { template: true } })).map((n) => n.template)).toEqual(["rejected"]);
+  });
+
+  it("rejecting a request: no refund owed", async () => {
+    const code = await requestBooking();
+    expect(await (await call(reject.POST, "POST", "/x", { reason: "Penuh" }, { code })).json()).toMatchObject({ status: "rejected" });
+    expect((await db.booking.findUniqueOrThrow({ where: { code } })).refundOwed).toBe(false);
   });
 
   it("confirm, then reject is refused; reject a paid one with a reason", async () => {
@@ -165,9 +219,7 @@ describe("bookings", () => {
   });
 
   it("mark paid, cancel, notify, note, guest edit, delete", async () => {
-    const r = await createServerBooking(input());
-    if (!r.ok) throw new Error();
-    const code = r.booking.code;
+    const code = await heldBooking();
     expect((await (await call(markPaid.POST, "POST", "/x", { note: "Transfer BCA" }, { code })).json()).status).toBe("confirmed");
     expect((await (await call(notifyRoute.POST, "POST", "/x", { template: "confirmed" }, { code })).json()).history.at(-1).event).toBe("Email dikirim ulang");
     expect((await (await call(booking.PATCH, "PATCH", "/x", { internalNote: "VIP" }, { code })).json()).internalNote).toBe("VIP");

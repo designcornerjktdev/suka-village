@@ -34,10 +34,14 @@ export type ISODateTime = string;
  * cancelled    cancelled by the guest or the admin; nights released
  * expired      payment window ran out; nights released
  *
- * Money first, then a person: the guest pays, and a booking only becomes a
- * stay once someone at the property has looked at it. See docs/BACKEND.md.
+ * A person first, then money: a website booking is a request (`requested`,
+ * holding no nights) until an admin accepts it; only then does the guest pay
+ * (`pending`, nights held), and payment confirms it. `paid` is the old flow
+ * (paid, awaiting the admin) and stays for bookings made before the change.
+ * See docs/BACKEND.md.
  */
 export type BookingStatus =
+  | "requested"
   | "pending"
   | "paid"
   | "confirmed"
@@ -54,6 +58,7 @@ export const HOLDING: BookingStatus[] = ["pending", "paid", "confirmed", "checke
 export type StatusGroup = "review" | "unpaid" | "confirmed" | "done" | "closed";
 
 export const STATUS_GROUP: Record<BookingStatus, StatusGroup> = {
+  requested: "review",
   paid: "review",
   pending: "unpaid",
   confirmed: "confirmed",
@@ -156,6 +161,7 @@ export type Payment = {
 };
 
 export type TemplateId =
+  | "requested"
   | "awaiting_payment"
   | "payment_received"
   | "confirmed"

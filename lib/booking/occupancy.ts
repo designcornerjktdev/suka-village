@@ -14,7 +14,7 @@ import { iso, nightsOf } from "./format";
 
 /** A pending booking whose window has passed is expired, whatever is stored. */
 export function effectiveStatus(b: Booking, now = Date.now()): BookingStatus {
-  if (b.status === "pending" && Date.parse(b.payment.expiresAt) <= now) return "expired";
+  if ((b.status === "pending" || b.status === "requested") && Date.parse(b.payment.expiresAt) <= now) return "expired";
   return b.status;
 }
 
@@ -124,5 +124,23 @@ export function stayMatcher(
     if (!choosingOut || !from) return isTaken(date);
     if (key(date) <= key(from)) return isTaken(date);
     return firstTaken !== null && key(date) > firstTaken;
+  };
+}
+
+/**
+ * For a request waiting for the admin: the other bookings that want any of
+ * its rooms on overlapping nights. `holders` already hold the nights (Terima
+ * will be refused while they do); `requests` are waiting too (accepting one
+ * means the rest cannot be accepted once it is paid).
+ */
+export function clashesOf(b: Booking, all: Booking[], now = Date.now()): { holders: Booking[]; requests: Booking[] } {
+  const none = { holders: [], requests: [] };
+  if (effectiveStatus(b, now) !== "requested") return none;
+  const overlapping = all.filter(
+    (o) => o.code !== b.code && o.checkIn < b.checkOut && b.checkIn < o.checkOut && o.units.some((u) => b.units.includes(u)),
+  );
+  return {
+    holders: overlapping.filter((o) => HOLDING.includes(effectiveStatus(o, now))),
+    requests: overlapping.filter((o) => effectiveStatus(o, now) === "requested"),
   };
 }

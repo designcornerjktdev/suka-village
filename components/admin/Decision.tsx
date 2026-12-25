@@ -30,13 +30,15 @@ export default function Decision({ booking, compact = false }: { booking: Bookin
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState(REASONS[0]);
 
-  if (booking.status !== "paid") return null;
+  if (booking.status !== "requested" && booking.status !== "paid") return null;
+  const paid = booking.status === "paid";
 
   const accept = async () => {
     setBusy("accept");
-    await confirmBooking(booking.code);
+    const r = await confirmBooking(booking.code);
     setBusy(null);
-    toast(`${booking.code} diterima. Email konfirmasi terkirim.`);
+    if (!r) toast(`${booking.code} tidak bisa diterima: kamarnya sudah terisi pesanan lain, atau status sudah berubah.`);
+    else toast(paid ? `${booking.code} diterima. Email konfirmasi terkirim.` : `${booking.code} diterima. Tamu dikirimi cara pembayaran.`);
   };
 
   const reject = async () => {
@@ -44,7 +46,7 @@ export default function Decision({ booking, compact = false }: { booking: Bookin
     await rejectBooking(booking.code, reason);
     setBusy(null);
     setOpen(false);
-    toast(`${booking.code} ditolak. Jangan lupa proses refund.`);
+    toast(paid ? `${booking.code} ditolak. Jangan lupa proses refund.` : `${booking.code} ditolak. Tamu diberi tahu lewat email.`);
   };
 
   return (
@@ -76,12 +78,14 @@ export default function Decision({ booking, compact = false }: { booking: Bookin
           </>
         }
       >
-        <p className="ad-note ad-note--warn">
-          <span>
-            {booking.guest.name} sudah membayar <strong className="tnum">{idr(booking.payment.amount)}</strong>. Kalau ditolak, uangnya
-            harus dikembalikan. Refund diproses manual, di luar sistem ini.
-          </span>
-        </p>
+        {paid ? (
+          <p className="ad-note ad-note--warn">
+            <span>
+              {booking.guest.name} sudah membayar <strong className="tnum">{idr(booking.payment.amount)}</strong>. Kalau ditolak, uangnya
+              harus dikembalikan. Refund diproses manual, di luar sistem ini.
+            </span>
+          </p>
+        ) : null}
         <fieldset className="ad-fieldset">
           <legend>Alasan (dikirim ke tamu lewat email)</legend>
           <div className="ad-reasons">

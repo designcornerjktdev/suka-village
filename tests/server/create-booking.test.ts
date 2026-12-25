@@ -24,6 +24,9 @@ const input = (over: Partial<CreateInput> = {}): CreateInput => ({
 });
 
 const create = (over: Partial<CreateInput> = {}, now = NOW) => createBooking(input(over), { now });
+/* An admin's unpaid booking holds its nights at once (a website one is a
+   request and holds none), so the night-claiming tests use it. */
+const held = (over: Partial<CreateInput> = {}, now = NOW) => create({ source: "admin", ...over }, now);
 
 beforeEach(async () => {
   await resetDb();
@@ -32,28 +35,40 @@ beforeEach(async () => {
 });
 
 describe("createBooking", () => {
-  it("creates pending booking with server price", async () => {
+  it("a website booking is a request with the server's price, holding no nights", async () => {
     const r = await create({ quote: { total: 1 } } as unknown as Partial<CreateInput>);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const rates = (await db.rate.findMany()).map((x) => ({ ...x, seasons: [], maxGuests: undefined }));
     expect(r.booking.quote.total).toBe(quote(rates, "2027-03-10", "2027-03-12", ["mainVilla"]).total);
     expect(r.booking.quote.total).toBeGreaterThan(1);
-    expect(r.booking.status).toBe("pending");
-    expect(r.booking.payment).toMatchObject({ status: "pending", amount: r.booking.quote.total, expiresAt: new Date(NOW.getTime() + 60 * 60_000).toISOString() });
+    expect(r.booking.status).toBe("requested");
+    expect(r.booking.payment).toMatchObject({ status: "pending", amount: r.booking.quote.total, expiresAt: new Date(NOW.getTime() + 24 * 3600_000).toISOString() });
     expect(r.booking.guest.phone).toBe("+6281234567890");
     expect(r.booking.code).toMatch(/^SV-[A-Z0-9]{6}$/);
-    expect(await db.night.count({ where: { bookingCode: r.booking.code } })).toBe(2);
+    expect(await db.night.count({ where: { bookingCode: r.booking.code } })).toBe(0);
   });
 
-  it("rejects overlapping nights", async () => {
-    expect((await create()).ok).toBe(true);
+  it("an admin's unpaid booking is pending and holds its nights for the payment window", async () => {
+    const r = await held();
+    expect(r.ok && r.booking.status).toBe("pending");
+    expect(r.ok && r.booking.payment.expiresAt).toBe(new Date(NOW.getTime() + 60 * 60_000).toISOString());
+    expect(r.ok && (await db.night.count({ where: { bookingCode: r.booking.code } }))).toBe(2);
+  });
+
+  it("a request for nights already held is refused", async () => {
+    expect((await held()).ok).toBe(true);
     expect(await create({ checkIn: "2027-03-11", checkOut: "2027-03-13" })).toEqual({ ok: false, error: "unavailable", units: ["mainVilla"] });
   });
 
+  it("rejects overlapping nights", async () => {
+    expect((await held()).ok).toBe(true);
+    expect(await held({ checkIn: "2027-03-11", checkOut: "2027-03-13" })).toEqual({ ok: false, error: "unavailable", units: ["mainVilla"] });
+  });
+
   it("names only the clashing rooms in a group booking", async () => {
-    await create();
-    const r = await create({ units: ["mainVilla", "familyCabin"] });
+    await held();
+    const r = await held({ units: ["mainVilla", "familyCabin"] });
     expect(r).toEqual({ ok: false, error: "unavailable", units: ["mainVilla"] });
     expect(await db.night.count({ where: { unit: "familyCabin" } })).toBe(0);
   });
@@ -64,7 +79,7 @@ describe("createBooking", () => {
   });
 
   it("concurrent create", async () => {
-    const results = await Promise.all([create(), create(), create()]);
+    const results = await Promise.all([held(), held(), held()]);
     expect(results.filter((r) => r.ok)).toHaveLength(1);
     expect(results.filter((r) => !r.ok).every((r) => !r.ok && r.error === "unavailable")).toBe(true);
     expect(await db.booking.count()).toBe(1);
@@ -79,7 +94,7 @@ describe("createBooking", () => {
       const start = 10 + (i % 4);
       tries.push({ checkIn: `2027-03-${start}`, checkOut: `2027-03-${start + 2}`, units: i % 3 === 0 ? ["mainVilla", "familyCabin"] : i % 3 === 1 ? ["familyCabin"] : ["mainVilla"] });
     }
-    const results = await Promise.all(tries.map((t) => create(t)));
+    const results = await Promise.all(tries.map((t) => held(t)));
     expect(results.every((r) => r.ok || r.error === "unavailable")).toBe(true);
     const won = results.filter((r) => r.ok);
     expect(won.length).toBeGreaterThan(0);
@@ -104,10 +119,10 @@ describe("createBooking", () => {
   });
 
   it("lapsed hold frees nights", async () => {
-    const first = await create();
+    const first = await held();
     if (!first.ok) throw new Error("setup");
     const later = new Date(NOW.getTime() + 61 * 60_000);
-    const second = await create({}, later);
+    const second = await held({}, later);
     expect(second.ok).toBe(true);
     const a = await db.booking.findUniqueOrThrow({ where: { code: first.booking.code }, include: { payment: true, events: true } });
     expect(a.status).toBe("expired");
@@ -184,7 +199,8 @@ describe("createBooking", () => {
       await promo({ quota: 1 });
       const first = await create({ promoCode: "HEMAT10" });
       expect(first.ok).toBe(true);
-      const later = new Date(NOW.getTime() + 61 * 60_000);
+      /* The request lapses unanswered after 24 hours. */
+      const later = new Date(NOW.getTime() + 24 * 3600_000 + 60_000);
       expect((await create({ promoCode: "HEMAT10", units: ["familyCabin"] }, later)).ok).toBe(true);
     });
   });
