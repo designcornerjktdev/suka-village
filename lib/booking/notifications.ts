@@ -199,22 +199,22 @@ export function variablesFor(
       opens "Cek pesanan"; previews in the admin leave it out. */
   token?: string,
 ): Record<(typeof VARIABLES)[number], string> {
-  const method = methodInfo(b.payment.method);
+  const method = b.payment.method ? methodInfo(b.payment.method) : null;
   /* A VA opened through DOKU Checkout stores the page URL, not a number: the
      number shows on DOKU's page, opened from the order page. */
   const viaCheckout = isCheckoutLink(b.payment.reference);
   const reference =
-    method.group === "va" && viaCheckout
+    method?.group === "va" && viaCheckout
       ? locale === "id"
         ? `Nomor VA ${method.bank} tampil setelah Anda menekan Bayar di halaman status pesanan.`
         : `Your ${method.bank} VA number appears when you tap Pay on the booking status page.`
-      : method.group === "va"
+      : method?.group === "va"
       ? `${locale === "id" ? "Nomor VA" : "VA number"} ${method.bank}: ${b.payment.reference}`
-      : method.group === "qris" && viaCheckout
+      : method?.group === "qris" && viaCheckout
         ? locale === "id"
           ? "Kode QRIS tampil setelah Anda menekan Bayar di halaman status pesanan."
           : "The QRIS code appears when you tap Pay on the booking status page."
-      : method.group === "qris"
+      : method?.group === "qris"
         ? locale === "id"
           ? "Kode QRIS ada di halaman status pesanan."
           : "The QRIS code is on the booking status page."
@@ -228,7 +228,8 @@ export function variablesFor(
     kamar: b.units.map(roomName).join(", "),
     tamu: String(b.guests),
     total: idr(b.quote.total),
-    metode: method.label,
+    /* Not picked yet: an owner's template using {metode} still reads as a sentence. */
+    metode: method?.label ?? (locale === "id" ? "dipilih di halaman pesanan" : "chosen on the booking page"),
     referensi: reference,
     batas: fmtDateTime(b.payment.expiresAt, locale),
     alasan: b.rejectReason || (locale === "id" ? "Tanggal tidak tersedia." : "The dates are not available."),

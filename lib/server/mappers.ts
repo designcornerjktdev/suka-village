@@ -45,7 +45,7 @@ export function toBooking(row: BookingWithRelations, adminNames?: Map<string, st
   if (!row.payment) throw new Error(`Booking ${row.code} has no payment row`);
   const p = row.payment;
   const payment: Payment = {
-    method: p.method as PaymentMethodId,
+    method: (p.method || null) as PaymentMethodId | null,
     amount: p.amount,
     status: p.status as Payment["status"],
     reference: p.reference,

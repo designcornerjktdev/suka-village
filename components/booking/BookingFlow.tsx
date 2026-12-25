@@ -13,12 +13,10 @@ import { useOccupancy, usePromo, useRates, useRoomName, useListedRooms, useSella
 import { anyTaken, freeOrAsk, fullFor, unitStatus } from "@/lib/booking/occupancy";
 import { fromRate, quote } from "@/lib/booking/pricing";
 import { applyPromo, promoProblem } from "@/lib/booking/promo";
-import { GUEST_GROUPS, METHODS } from "@/lib/booking/payments";
 import { day, fmtDate, formatPhone, idr, iso, isValidEmail, normalizePhone, todayISO } from "@/lib/booking/format";
-import type { PaymentMethodId, UnitId } from "@/lib/booking/types";
+import type { UnitId } from "@/lib/booking/types";
 import { useMedia } from "../useMedia";
 import StorePhoto from "../StorePhoto";
-import MethodMark from "./MethodMark";
 import { startOfToday } from "../dates";
 import RangeCalendar from "../RangeCalendar";
 
@@ -30,9 +28,10 @@ import RangeCalendar from "../RangeCalendar";
  *      what the stay costs
  *   3  the guest: name, email and a WhatsApp number, all required, and no
  *      account. Email is where every message goes; the number is a contact.
- *   4  payment method and an optional promo code, then "Pay", which creates
- *      the booking and opens its order page with the payment instructions. The step says what happens
- *      next: the property reviews the booking and confirms it by email.
+ *   4  the price, an optional promo code and the policy, then "Send", which
+ *      creates the booking and opens its order page. The step says what happens
+ *      next: the property reviews it, and once approved the guest picks how to
+ *      pay on the order page.
  *
  * A summary follows the guest down the page on a wide screen, as information
  * only; on a phone it collapses into a bar along the bottom with the total.
@@ -83,7 +82,6 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
   const [guest, setGuest] = useState({ name: "", email: "", phone: "" });
   const [notes, setNotes] = useState("");
   const [touched, setTouched] = useState<Record<Field, boolean>>({ name: false, email: false, phone: false });
-  const [method, setMethod] = useState<PaymentMethodId>("qris");
   const [nudge, setNudge] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -133,8 +131,6 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
   };
   const guestOk = !fieldError.name && !fieldError.email && !fieldError.phone;
 
-  const enabledMethods = METHODS.filter((m) => m.group !== "manual" && settings.methods[m.id]);
-
   /* With rooms picked, a night is full if any of them is taken. Before that,
      it is full when every room shown is taken, and the line over the
      calendar says how many rooms are free for the dates chosen. */
@@ -173,7 +169,6 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
       guests,
       guest: { name: guest.name, email: guest.email, phone: phone ?? guest.phone },
       notes,
-      method,
       locale,
       promoCode: promoCode && !promoErr ? promoCode : undefined,
     });
@@ -229,7 +224,7 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
     step === 3 ? (submitting ? c.paying : fill(c.pay, { total: idr(q?.total ?? 0) })) : c.next;
 
   /* The phone bar already shows the total beside its button, so there the
-     button says only "Bayar" and the total keeps to one line. */
+     button says only "Kirim" and the total keeps to one line. */
   const primary = (className: string, short = false) => (
     <button type="button" className={`sv-btn sv-btn--primary ${className}`} onClick={next} disabled={submitting} aria-busy={submitting}>
       {submitting ? <LoaderCircle className="sv-spin" size={16} strokeWidth={1.8} aria-hidden="true" /> : null}
@@ -475,34 +470,9 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
       </div>
     </div>,
 
-    /* 4. Payment ------------------------------------------------------------ */
-    <div key="pay" className="sv-bk-step">
-      <h2 className="sv-bk-title">{c.payTitle}</h2>
-      <p className="sv-bk-lead">{c.payLead}</p>
-      <div className="sv-pay" role="radiogroup" aria-label={c.payTitle}>
-        {GUEST_GROUPS.map((group) => {
-          const options = enabledMethods.filter((m) => m.group === group);
-          if (!options.length) return null;
-          return (
-            <fieldset key={group} className="sv-pay-group">
-              <legend>
-                <span>{c.groups[group as keyof typeof c.groups]}</span>
-                <small>{c.groupHints[group as keyof typeof c.groupHints]}</small>
-              </legend>
-              <div className="sv-pay-opts">
-                {options.map((m) => (
-                  <label key={m.id} className="sv-pay-opt" data-checked={method === m.id ? "true" : undefined}>
-                    <input type="radio" name="method" value={m.id} checked={method === m.id} onChange={() => setMethod(m.id)} className="sr-only" />
-                    <span className="sv-pay-radio" aria-hidden="true" />
-                    <MethodMark method={m} label={m.id === "card" ? c.groups.card : m.label} />
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-          );
-        })}
-      </div>
-
+    /* 4. Review ------------------------------------------------------------ */
+    <div key="review" className="sv-bk-step">
+      <h2 className="sv-bk-title">{c.reviewTitle}</h2>
       <div className="sv-promo">
         {promoCode ? (
           <>

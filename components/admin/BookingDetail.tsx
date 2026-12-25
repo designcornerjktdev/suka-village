@@ -66,7 +66,7 @@ function Detail({ booking: b }: { booking: Booking }) {
   const [editOpen, setEditOpen] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const router = useRouter();
-  const method = methodInfo(b.payment.method);
+  const method = b.payment.method ? methodInfo(b.payment.method) : null;
 
   const run = async (key: string, task: () => Promise<unknown>, done: string) => {
     setBusy(key);
@@ -134,7 +134,7 @@ function Detail({ booking: b }: { booking: Booking }) {
           <Clock size={18} strokeWidth={1.6} aria-hidden="true" />
           <span>
             <strong>Menunggu persetujuan Anda.</strong> {b.guest.name} mengajukan pesanan ini. Kamar belum dikunci dan tamu belum membayar.
-            Terima sebelum {fmtDateTime(b.payment.expiresAt, "id")}, atau pesanan kedaluwarsa. Setelah diterima, tamu dikirimi cara pembayaran.
+            Terima sebelum {fmtDateTime(b.payment.expiresAt, "id")}, atau pesanan kedaluwarsa. Setelah diterima, tamu dikirimi link untuk memilih cara bayar.
           </span>
         </p>
       ) : null}
@@ -323,7 +323,7 @@ function Detail({ booking: b }: { booking: Booking }) {
             <dl className="ad-dl ad-dl--one">
               <div>
                 <dt>Cara bayar</dt>
-                <dd>{method.label}</dd>
+                <dd>{method?.label ?? "Belum dipilih"}</dd>
               </div>
               <div>
                 <dt>Jumlah</dt>

@@ -12,8 +12,8 @@ const body = z.object({ method: z.string() });
 
 /**
  * POST /api/bookings/:code/payment-method?t= {method} (changePaymentMethod).
- * Only while unpaid: closes the old charge and opens a new one. The payment
- * deadline stays the original one.
+ * Only while unpaid: the first pick opens the charge, a later one closes the
+ * old charge and opens a new one. The payment deadline stays the original one.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ code: string }> }) {
   const code = (await params).code.trim().toUpperCase();
@@ -31,7 +31,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ code: s
   const old = await db.payment.findUniqueOrThrow({ where: { bookingCode: code } });
   await db.$transaction([
     db.payment.update({ where: { bookingCode: code }, data: { method, reference: "", gatewayId: null, gatewayRef: null } }),
-    db.bookingEvent.create({ data: { bookingCode: code, by: "guest", event: "Cara bayar diganti" } }),
+    db.bookingEvent.create({ data: { bookingCode: code, by: "guest", event: old.method ? "Cara bayar diganti" : "Cara bayar dipilih" } }),
   ]);
   await closeCharge(old);
   try {

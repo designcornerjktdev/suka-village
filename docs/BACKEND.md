@@ -88,7 +88,7 @@ requested ───┼──────── rejected   (admin; nothing paid, 
              └─► pending ─┬──────── expired    (payment window ran out)
           (admin accepts: │──────── cancelled  (guest/admin, unpaid)
            nights claimed,└─► confirmed ──► checked_in ──► completed
-           charge opened)  (paid)     └────► cancelled (admin; refund outside)
+           guest picks how (paid)     └────► cancelled (admin; refund outside)
 ```
 
 - `requested` is the admin's turn: the list opens on it ("Perlu disetujui")
@@ -115,10 +115,12 @@ requested ───┼──────── rejected   (admin; nothing paid, 
 - It lapses after `REQUEST_HOURS` (24, lib/server/bookings.ts), stored in
   `payment.expiresAt` until accepted.
 - **Terima** (`POST .../confirm`) on a request: claims the nights, resets
-  `payment.expiresAt` to `settings.holdMinutes` from now, opens the DOKU
-  charge (if DOKU refuses, the booking stays `pending` and the guest picks
-  another method on the order page) and emails `awaiting_payment`. The
-  charge is opened without the guest's IP (an optional e-wallet header).
+  `payment.expiresAt` to `settings.holdMinutes` from now and emails
+  `awaiting_payment`. No charge is opened yet: the guest picks how to pay on
+  the order page, which opens it (if DOKU refuses, the booking stays `pending`
+  and the guest picks again). Until then `payment.method` is `""` in the
+  database, `null` in the API. A request from before 25 Dec 2026 already has
+  a method, so Terima opens its charge.
 - The payment webhook (or "Saya sudah bayar") moves `pending` straight to
   `confirmed` and emails `confirmed`.
 - **Clashing requests.** When a booking is confirmed (webhook, "Saya sudah
@@ -151,12 +153,12 @@ same return shapes.
 |---|---|---|
 | `useOccupancy`, `useRates`, `useRooms` | `GET /api/availability?from&to`, `GET /api/rooms` | Return taken nights per unit (every booking that still holds them), public rates, and the rooms as edited in the admin. Cache briefly. |
 | `checkPromo`, `usePromo` | `POST /api/promos/check`, `GET /api/promos/:code` | The checkout's "Pakai" button. Look the code up (case-insensitive), check it is active, inside its dates (the booking date), under its quota, long enough (`minNights`) and for the chosen rooms; answer with the discounted quote. **Rate-limit**: codes can be guessed. Never list codes. |
-| `createBooking` | `POST /api/bookings` | Validate input (name, email, +62 mobile). If `promoCode` is sent, **check it again and compute the discount on the server**, counting uses inside the same transaction (a code with quota 1 must not be used twice). | **Re-check availability inside a transaction / with the unique night index.** **Compute the price on the server** from its own rates — never trust a total from the browser. Enforce `bookable` and `minNights`. Create the charge at the payment gateway, store `reference` + `gatewayId` + `expiresAt`. Email `awaiting_payment`. Return the booking + a signed access token. Rate-limit by IP. |
+| `createBooking` | `POST /api/bookings` | Validate input (name, email, +62 mobile). If `promoCode` is sent, **check it again and compute the discount on the server**, counting uses inside the same transaction (a code with quota 1 must not be used twice). | **Re-check availability inside a transaction / with the unique night index.** **Compute the price on the server** from its own rates — never trust a total from the browser. Enforce `bookable` and `minNights`. No payment method and no charge yet (see Terima, §1). Email `requested`. Return the booking + a signed access token. Rate-limit by IP. |
 | `getBooking` / `useBooking` | `GET /api/bookings/:code?t=token` | Only with a valid token (see §5). |
 | `findBooking` | `POST /api/bookings/lookup {code, email}` | Both must match. Rate-limit. Respond the same way whether or not the code exists. |
 | `checkPayment` | `POST /api/bookings/:code/check-payment` | Ask the gateway for the charge status (the webhook is still the source of truth). |
 | (order page) | `GET /api/bookings/:code/invoice?t=` | The paid invoice PDF (same as the `confirmed` email attachment), with the order-page token; 404 unless paid. |
-| `changePaymentMethod` | `POST /api/bookings/:code/payment-method` | Cancel the old charge, create a new one; keep the original `expiresAt`. |
+| `changePaymentMethod` | `POST /api/bookings/:code/payment-method` | First pick (after the admin accepts): opens the charge. Later: cancel the old charge, create a new one. Keeps the original `expiresAt`. |
 | `cancelBooking` (guest) | `POST /api/bookings/:code/cancel` | Only while `pending` (after paying, the guest asks the property). Release nights, email `cancelled`. |
 | — | `POST /api/webhooks/payment` | **Verify the gateway signature / callback token.** Idempotent (the same event can arrive twice). On paid: `pending` → `confirmed` (the admin accepted before), `paidAt`, email `confirmed`. On expired/failed: `expired`, email `expired`. `simulateGateway()` in api.ts is the prototype stand-in for this — delete it. |
 
@@ -165,7 +167,7 @@ same return shapes.
 | Function | Endpoint |
 |---|---|
 | `useBookings` | `GET /api/admin/bookings?group&unit&q` (paginate; groups: review, unpaid, confirmed, done, closed) |
-| `confirmBooking` | `POST /api/admin/bookings/:code/confirm` — "Terima": from `requested` accepts (nights, charge, `awaiting_payment`; 409 `unavailable` if taken); from `paid` (old flow) confirms |
+| `confirmBooking` | `POST /api/admin/bookings/:code/confirm` — "Terima": from `requested` accepts (nights, `awaiting_payment`; 409 `unavailable` if taken); from `paid` (old flow) confirms |
 | `rejectBooking` | `POST /api/admin/bookings/:code/reject {reason}` — only from `paid`; releases nights; emails `rejected`; **flags a refund** |
 | `setBookingStatus` | `PATCH /api/admin/bookings/:code/status` (check-in only from the arrival day; check-out) |
 | `markPaidManually` | `POST /api/admin/bookings/:code/mark-paid` (transfer/cash; pays **and** confirms) |
@@ -213,7 +215,7 @@ Built for an Indonesian gateway (Xendit or Midtrans); the method list in
 Mandiri), e-wallets (GoPay, OVO, DANA, ShopeePay), cards. `manual` is
 admin-only (transfer/cash marked paid by hand).
 
-- On create: open a charge for `quote.total`, expiring at `expiresAt`.
+- When the guest picks a method: open a charge for `quote.total`, expiring at `expiresAt`.
   Store what the guest pays *with* in `payment.reference`:
   VA → the VA number; QRIS → the QR string (render a real QR, replacing
   `components/booking/DemoQR.tsx`); e-wallet → the deeplink/checkout URL;
@@ -248,7 +250,7 @@ exactly this HTML (`MessagePreview.tsx`).
 
 | Template | Trigger |
 |---|---|
-| `awaiting_payment` | admin accepts a request (or books unpaid by hand): how to pay |
+| `awaiting_payment` | admin accepts a request (or books unpaid by hand): link to pick a payment method and pay |
 | `requested` | website booking made: "received, reviewing, nothing to pay yet" |
 | `payment_received` | old flow only (paid before the admin accepted); hidden from the admin's template lists |
 | `confirmed` | payment arrives (DOKU, "Saya sudah bayar", or the admin marks it paid; also Terima on an old-flow `paid` booking): "payment received, booking confirmed", paid invoice PDF attached |

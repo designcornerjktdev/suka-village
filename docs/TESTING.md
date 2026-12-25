@@ -131,6 +131,8 @@ jangan commit centangnya.
 - [x] Email "menunggu pembayaran" dan "pembayaran diterima" masuk ke tamu.
 - [x] Booking yang tidak dibayar kedaluwarsa setelah batas waktu (cron
       `expire`) dan malamnya terbuka lagi.
+- [ ] Form booking tanpa cara bayar; setelah disetujui, tamu memilihnya di
+      halaman pesanan.
 - [x] Tamu bisa ganti metode bayar dan membatalkan dari halaman pesanan.
 - [x] Cek pesanan lewat kode booking dan email.
 

@@ -92,8 +92,8 @@ function dokuCardNotification(body: unknown, opts: { path?: string; secret?: str
 }
 
 async function bookCard() {
-  const res = await createBooking(post("/api/bookings", { checkIn: "2027-03-10", checkOut: "2027-03-12", units: ["mainVilla"], guests: 4, guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" }, method: "card", locale: "id" }));
-  return (await acceptAnswer(await res.json())) as { ok: boolean; booking: { code: string; payment: { reference: string; amount: number } }; token: string };
+  const res = await createBooking(post("/api/bookings", { checkIn: "2027-03-10", checkOut: "2027-03-12", units: ["mainVilla"], guests: 4, guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" }, locale: "id" }));
+  return (await acceptAnswer(await res.json(), "card")) as { ok: boolean; booking: { code: string; payment: { reference: string; amount: number } }; token: string };
 }
 
 describe("card booking", () => {

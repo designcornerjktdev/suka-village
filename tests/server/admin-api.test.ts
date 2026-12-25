@@ -147,16 +147,26 @@ describe("bookings", () => {
     expect(await db.notification.findMany({ where: { bookingCode: body.booking.code }, select: { template: true } })).toEqual([{ template: "confirmed" }]);
   });
 
-  it("accepting a request takes its nights, opens the charge and emails how to pay", async () => {
-    const code = await requestBooking();
+  it("accepting a request takes its nights and emails the guest; no charge until they pick a method", async () => {
+    const fake = installFakeDoku();
+    const code = await requestBooking({ method: undefined });
     const res = await call(confirm.POST, "POST", "/x", {}, { code });
     expect(res.status).toBe(200);
     const b = await res.json();
     expect(b.status).toBe("pending");
-    expect(b.payment.reference).not.toBe("");
+    expect(b.payment).toMatchObject({ method: null, reference: "" });
+    expect(fake.calls).toHaveLength(0);
+    expect(b.history.some((h: { event: string }) => /gagal/.test(h.event))).toBe(false);
     expect(await db.night.count({ where: { bookingCode: code } })).toBe(2);
     expect((await db.notification.findMany({ where: { bookingCode: code }, select: { template: true } })).map((n) => n.template)).toEqual(["awaiting_payment"]);
     expect((await call(confirm.POST, "POST", "/x", {}, { code })).status).toBe(409);
+  });
+
+  it("a request from before the change, method already picked: accepting opens its charge", async () => {
+    const code = await requestBooking({ method: "va_bni" });
+    const b = await (await call(confirm.POST, "POST", "/x", {}, { code })).json();
+    expect(b.payment.method).toBe("va_bni");
+    expect(b.payment.reference).not.toBe("");
   });
 
   it("a request whose nights were taken meanwhile cannot be accepted: 409 unavailable", async () => {

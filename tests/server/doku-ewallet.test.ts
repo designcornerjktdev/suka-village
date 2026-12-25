@@ -9,6 +9,7 @@ import { POST as notify } from "@/app/api/webhooks/doku/[[...rest]]/route";
 import { POST as createBooking } from "@/app/api/bookings/route";
 import { POST as checkPayment } from "@/app/api/bookings/[code]/check-payment/route";
 import { dokuTokenRequestHeaders, installFakeDoku } from "../doku-fake";
+import { POST as changeMethod } from "@/app/api/bookings/[code]/payment-method/route";
 import { acceptAnswer } from "../accept";
 import { resetDb } from "../setup";
 
@@ -84,11 +85,11 @@ async function bookEwallet(method: string, from?: string) {
   const res = await createBooking(
     post(
       "/api/bookings",
-      { checkIn: "2027-03-10", checkOut: "2027-03-12", units: ["singleCabin"], guests: 2, guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" }, method, locale: "en" },
+      { checkIn: "2027-03-10", checkOut: "2027-03-12", units: ["singleCabin"], guests: 2, guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" }, locale: "en" },
       from,
     ),
   );
-  return (await acceptAnswer(await res.json())) as { ok: boolean; error?: string; booking: { code: string; payment: { reference: string } }; token: string };
+  return (await acceptAnswer(await res.json(), method)) as { ok: boolean; error?: string; booking: { code: string; payment: { reference: string } }; token: string };
 }
 
 describe("e-wallet booking", () => {
@@ -97,7 +98,7 @@ describe("e-wallet booking", () => {
     expect(r.ok).toBe(true);
     expect(r.booking.payment.reference).toMatch(/^https:\/\/sandbox\.doku\.com\/ewallet\/pay\//);
     const call = fake.calls.find((c) => c.path.endsWith("payment-host-to-host"))!;
-    /* Opened when the admin accepts: no guest address to send, and never the admin's. */
+    /* No address known here (the order page route sends the guest's): the header is left out. */
     expect(call.headers["x-ip-address"]).toBeUndefined();
     const body = call.body as { urlParam: { url: string }[] };
     expect(body.urlParam[0].url).toBe(`https://sukavillage.com/en/booking/${r.booking.code}`);
@@ -126,9 +127,13 @@ describe("e-wallet booking", () => {
     expect(body.status).toBe("confirmed");
   });
 
-  it("OVO and GoPay are refused before anything is held", async () => {
-    expect(await bookEwallet("ovo")).toMatchObject({ ok: false, error: "payment" });
-    expect(await bookEwallet("gopay")).toMatchObject({ ok: false, error: "payment" });
-    expect(await db.night.count()).toBe(0);
+  it("OVO and GoPay are refused, and the open charge stays", async () => {
+    const r = await bookEwallet("dana");
+    const before = await db.payment.findUniqueOrThrow({ where: { bookingCode: r.booking.code } });
+    for (const method of ["ovo", "gopay"]) {
+      const res = await changeMethod(post(`/api/bookings/${r.booking.code}/payment-method?t=${r.token}`, { method }), { params: Promise.resolve({ code: r.booking.code }) });
+      expect(res.status).toBe(400);
+    }
+    expect(await db.payment.findUniqueOrThrow({ where: { bookingCode: r.booking.code } })).toEqual(before);
   });
 });

@@ -88,7 +88,7 @@ model Night {
 
 model Payment {
   bookingCode String    @id
-  /// lib/booking/types.ts PaymentMethodId
+  /// lib/booking/types.ts PaymentMethodId; "" until the guest picks one
   method      String
   amount      Int
   /// pending | paid | expired | failed | refunded

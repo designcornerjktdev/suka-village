@@ -113,7 +113,8 @@ that presents Suka Village as lodging with amenities has misread it.
 
 - **Built-in booking, decided by the owner.** Guests book and pay on the site without an
   account: dates, rooms (several for a group), name + email + WhatsApp number (all required),
-  then a payment method (QRIS, virtual account, e-wallet, card, through DOKU). Every price and
+  then a review with an optional promo code. After the admin accepts, the guest picks a payment
+  method on the order page (QRIS, virtual account, e-wallet, card, through DOKU). Every price and
   total says "Termasuk pajak". Refunds are paid by manual bank transfer (REFUND.md).
 - **A person first, then money** (owner's change, 25 December 2026). The guest sends the
   booking without paying; it waits for an admin to accept it (within 24 hours). Once accepted,

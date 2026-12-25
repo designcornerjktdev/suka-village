@@ -65,11 +65,10 @@ async function bookQris() {
       units: ["familyCabin"],
       guests: 2,
       guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" },
-      method: "qris",
       locale: "id",
     }),
   );
-  return (await acceptAnswer(await res.json())) as { ok: boolean; booking: { code: string; payment: { reference: string; amount: number } }; token: string };
+  return (await acceptAnswer(await res.json(), "qris")) as { ok: boolean; booking: { code: string; payment: { reference: string; amount: number } }; token: string };
 }
 
 async function dokuNotifiesQris(body: Record<string, unknown>) {

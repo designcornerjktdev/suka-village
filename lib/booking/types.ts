@@ -149,7 +149,8 @@ export type AppliedPromo = { id: string; code: string; kind: PromoKind; value: n
 export type PromoError = "not_found" | "inactive" | "not_started" | "ended" | "used_up" | "min_nights" | "rooms";
 
 export type Payment = {
-  method: PaymentMethodId;
+  /** Null until the guest picks one on the order page, after the admin accepts. */
+  method: PaymentMethodId | null;
   amount: number;
   status: "pending" | "paid" | "expired" | "failed" | "refunded";
   /** What the guest needs to pay with: a VA number, a QR payload, a redirect URL. */
@@ -218,7 +219,8 @@ export type CreateInput = {
   guests: number;
   guest: Guest;
   notes?: string;
-  method: PaymentMethodId;
+  /** Admin bookings only ("manual"); a guest picks after the admin accepts. */
+  method?: PaymentMethodId;
   locale: Locale;
   /** A promo code the guest applied. Checked again on the server, and the
       discount worked out again: what the browser showed is never trusted. */
@@ -229,8 +231,7 @@ export type CreateInput = {
   paid?: boolean;
 };
 
-/** "payment": the payment gateway could not open a charge for this method. */
-export type CreateError = "too_many" | "invalid" | "unavailable" | "min_nights" | "not_bookable" | "promo" | "payment";
+export type CreateError = "too_many" | "invalid" | "unavailable" | "min_nights" | "not_bookable" | "promo";
 
 export type CreateResult = { ok: true; booking: Booking } | { ok: false; error: CreateError; units?: UnitId[]; promoError?: PromoError };
 

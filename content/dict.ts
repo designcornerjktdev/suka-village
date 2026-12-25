@@ -202,6 +202,7 @@ type Copy = {
     errEmail: string;
     errPhone: string;
     errSummary: string;
+    reviewTitle: string;
     payTitle: string;
     payLead: string;
     payAfter: string;
@@ -256,6 +257,9 @@ type Copy = {
     refund: string;
     openAdmin: string;
     pendingTitle: string;
+    pickLead: string;
+    openingCharge: string;
+    methodFailed: string;
     pendingLead: string;
     timeLeft: string;
     payBefore: string;
@@ -597,7 +601,7 @@ const id: Copy = {
   checkout: {
     title: "Pesan *menginap*",
     lead: "Pilih tanggal dan kamar, isi data, lalu kirim pesanan. Tidak perlu membuat akun. Tim kami memeriksa pesanan Anda, lalu mengirim cara pembayaran lewat email.",
-    steps: ["Tanggal", "Kamar", "Data tamu", "Pembayaran"],
+    steps: ["Tanggal", "Kamar", "Data tamu", "Periksa & kirim"],
     stepOf: "Langkah {n} dari {total}",
     datesTitle: "Kapan Anda datang?",
     guests: "Jumlah tamu",
@@ -630,9 +634,10 @@ const id: Copy = {
     errEmail: "Email belum valid. Contoh: nama@email.com",
     errPhone: "Nomor belum valid. Contoh: 812 3456 7890",
     errSummary: "Ada data yang perlu diperbaiki.",
+    reviewTitle: "Periksa & kirim pesanan",
     payTitle: "Pilih cara bayar",
     payLead: "Pembayaran diproses oleh penyedia pembayaran resmi. Suka Village tidak menyimpan data kartu Anda.",
-    payAfter: "Anda belum membayar sekarang. Tim kami memeriksa pesanan lebih dulu; begitu disetujui, cara pembayaran dikirim ke email Anda. Pesanan terkonfirmasi setelah pembayaran masuk.",
+    payAfter: "Anda belum membayar sekarang. Tim kami memeriksa pesanan lebih dulu; begitu disetujui, link untuk memilih cara bayar dikirim ke email Anda. Pesanan terkonfirmasi setelah pembayaran masuk.",
     groups: { qris: "QRIS", va: "Virtual account", ewallet: "E-wallet", card: "Kartu kredit / debit" },
     groupHints: {
       qris: "Scan dari aplikasi bank atau e-wallet apa pun",
@@ -694,7 +699,10 @@ const id: Copy = {
     },
     pendingTitle: "Selesaikan *pembayaran*",
     track: ["Pesanan dibuat", "Persetujuan", "Pembayaran"],
-    pendingLead: "Pesanan Anda sudah disetujui. Kamar kami tahan sampai batas waktu di bawah. Instruksi ini juga sudah dikirim ke email Anda.",
+    pendingLead: "Pesanan Anda sudah disetujui. Kamar kami tahan sampai batas waktu di bawah. Link halaman ini juga ada di email Anda.",
+    pickLead: "Pesanan Anda sudah disetujui. Pilih cara bayar, lalu selesaikan pembayaran sebelum batas waktu di bawah.",
+    openingCharge: "Menyiapkan pembayaran",
+    methodFailed: "Cara bayar ini belum bisa dipakai. Coba lagi, atau pilih cara lain.",
     requestTitle: "Pesanan diterima, *menunggu persetujuan*",
     requestLead: "Terima kasih, {name}. Tim kami sedang memeriksa ketersediaan kamar. Anda belum perlu membayar. Begitu disetujui, kami kirim cara pembayaran ke {email}.",
     requestNote: "Anda tidak perlu menunggu di halaman ini. Kami biasanya menjawab dalam 24 jam.",
@@ -1048,7 +1056,7 @@ const en: Copy = {
   checkout: {
     title: "Book your *stay*",
     lead: "Choose your dates and rooms, fill in your details, then send the booking. No account needed. Our team reviews it, then emails you how to pay.",
-    steps: ["Dates", "Rooms", "Your details", "Payment"],
+    steps: ["Dates", "Rooms", "Your details", "Review & send"],
     stepOf: "Step {n} of {total}",
     datesTitle: "When are you coming?",
     guests: "Guests",
@@ -1081,9 +1089,10 @@ const en: Copy = {
     errEmail: "This email does not look right. Example: name@email.com",
     errPhone: "This number does not look right. Example: 812 3456 7890",
     errSummary: "Some details need fixing.",
+    reviewTitle: "Review and send your booking",
     payTitle: "Choose how to pay",
     payLead: "Payments are handled by a licensed payment provider. Suka Village never stores your card details.",
-    payAfter: "You do not pay now. Our team reviews the booking first; once approved, we email you how to pay. The booking is confirmed when the payment arrives.",
+    payAfter: "You do not pay now. Our team reviews the booking first; once approved, we email you a link to choose how to pay. The booking is confirmed when the payment arrives.",
     groups: { qris: "QRIS", va: "Virtual account", ewallet: "E-wallet", card: "Credit / debit card" },
     groupHints: {
       qris: "Scan with any banking or e-wallet app",
@@ -1145,7 +1154,10 @@ const en: Copy = {
     },
     pendingTitle: "Complete your *payment*",
     track: ["Booking made", "Approval", "Payment"],
-    pendingLead: "Your booking is approved. We are holding your room until the time below. These instructions have also been sent to your email.",
+    pendingLead: "Your booking is approved. We are holding your room until the time below. The link to this page is also in your email.",
+    pickLead: "Your booking is approved. Choose how to pay, then complete the payment before the time below.",
+    openingCharge: "Preparing your payment",
+    methodFailed: "This payment method is not available right now. Try again, or choose another one.",
     requestTitle: "Booking received, *awaiting approval*",
     requestLead: "Thank you, {name}. Our team is checking the room for you. There is nothing to pay yet. Once approved, we will email {email} how to pay.",
     requestNote: "You do not need to wait on this page. We usually reply within 24 hours.",

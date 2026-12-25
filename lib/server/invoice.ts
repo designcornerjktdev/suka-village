@@ -210,7 +210,7 @@ export async function buildInvoicePdf(b: Booking, locale: Locale, roomName: (id:
   text(t.payment.toUpperCase(), L, y, { size: 8, font: bold, color: SOFT });
   y -= 15;
   text(t.method, L, y, { size: 10, color: SOFT });
-  text(methodInfo(b.payment.method).label, L + 70, y, { size: 10 });
+  text(b.payment.method ? methodInfo(b.payment.method).label : "-", L + 70, y, { size: 10 });
   y -= 14;
   if (b.payment.paidAt) {
     text(t.paidAt, L, y, { size: 10, color: SOFT });

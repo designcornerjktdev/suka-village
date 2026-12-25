@@ -160,7 +160,8 @@ export async function createBooking(input: CreateInput, opts: { now?: Date } = {
           units: { create: units.map((unit) => ({ unit })) },
           payment: {
             create: {
-              method: input.method,
+              /* "": the guest picks on the order page once the booking is approved. */
+              method: input.method ?? "",
               amount: q.total,
               status: paid ? "paid" : "pending",
               /* Filled in by the payment step once the charge exists. */
@@ -312,7 +313,8 @@ export const confirm = (code: string, adminId: string, now?: Date) =>
 /**
  * The admin accepts a request: its nights are claimed now (refused with
  * "unavailable" if someone else took them meanwhile) and the payment window
- * starts. The caller opens the charge and emails `awaiting_payment`.
+ * starts. The caller emails `awaiting_payment`; the guest then
+ * picks how to pay on the order page, which opens the charge.
  */
 export async function approve(code: string, adminId: string, now = new Date()): Promise<TransitionResult> {
   const r = await transition(

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/server/db";
 import { seedDatabase } from "@/lib/server/seed-db";
-import { findBooking, markPaidManually } from "@/lib/server/bookings";
+import type { Booking } from "@/lib/booking/types";
+import { approve, findBooking, markPaidManually } from "@/lib/server/bookings";
 import { POST as dokuToken } from "@/app/authorization/v1/access-token/b2b/route";
 import { POST as notify } from "@/app/api/webhooks/doku/[[...rest]]/route";
 import { POST as createBooking } from "@/app/api/bookings/route";
@@ -30,11 +31,10 @@ async function book(method = "va_bca") {
       units: ["mainVilla"],
       guests: 4,
       guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" },
-      method,
       locale: "id",
     }),
   );
-  return (await acceptAnswer(await res.json())) as { ok: boolean; error?: string; booking: { code: string; payment: { reference: string; gatewayId?: string; amount: number } }; token: string };
+  return (await acceptAnswer(await res.json(), method)) as { ok: boolean; error?: string; booking: { code: string; payment: { reference: string; gatewayId?: string; amount: number } }; token: string };
 }
 
 /** DOKU's two steps: get a token from us, then POST the payment. */
@@ -97,10 +97,52 @@ describe("booking opens a VA and emails the instructions", () => {
     expect(n.map((x) => x.template)).toEqual(["requested", "awaiting_payment"]);
   });
 
-  it("a method not built yet is refused before anything is held", async () => {
-    const r = await book("ovo");
-    expect(r).toMatchObject({ ok: false, error: "payment" });
-    expect(await db.night.count()).toBe(0);
+});
+
+describe("the guest picks how to pay after the booking is approved", () => {
+  /** A website request the admin accepted; nothing picked yet. */
+  async function approved() {
+    const res = await createBooking(
+      post("/api/bookings", { checkIn: "2027-03-10", checkOut: "2027-03-12", units: ["mainVilla"], guests: 4, guest: { name: "Ana Wijaya", email: "ana@example.com", phone: "081234567890" }, locale: "id" }),
+    );
+    const r = (await res.json()) as { ok: boolean; booking: Booking; token: string };
+    expect(r).toMatchObject({ ok: true, booking: { status: "requested", payment: { method: null, reference: "" } } });
+    expect((await approve(r.booking.code, "admin-test")).ok).toBe(true);
+    return r;
+  }
+  const pick = (r: { booking: { code: string }; token: string }, method: string) =>
+    changeMethod(post(`/api/bookings/${r.booking.code}/payment-method?t=${r.token}`, { method }), ctx(r.booking.code));
+
+  it("the first pick opens the charge and is logged as a choice, not a change", async () => {
+    const r = await approved();
+    const res = await pick(r, "va_bni");
+    expect(res.status).toBe(200);
+    expect((await res.json()).payment).toMatchObject({ method: "va_bni", reference: expect.stringMatching(/^84923\d{11}$/) });
+    expect((await findBooking(r.booking.code))?.history.at(-1)?.event).toBe("Cara bayar dipilih");
+    expect(fake.calls.some((c) => c.path.endsWith("delete-va"))).toBe(false);
+  });
+
+  it("check payment before a pick: still pending, DOKU is not asked", async () => {
+    const r = await approved();
+    const res = await checkPayment(post(`/api/bookings/${r.booking.code}/check-payment?t=${r.token}`, {}), ctx(r.booking.code));
+    expect(await res.json()).toMatchObject({ status: "pending", payment: { method: null } });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("DOKU refuses the charge: 502, nothing to pay with yet, and another pick works", async () => {
+    const r = await approved();
+    installFakeDoku({ respond: (c) => (c.path.endsWith("create-va") ? { status: 500, body: { responseCode: "5002700", responseMessage: "General Error" } } : undefined) });
+    expect((await pick(r, "va_bca")).status).toBe(502);
+    expect(await findBooking(r.booking.code)).toMatchObject({ status: "pending", payment: { reference: "" } });
+    installFakeDoku();
+    expect((await pick(r, "qris")).status).toBe(200);
+  });
+
+  it("a method not built yet is refused, and a request not yet approved cannot pick", async () => {
+    const r = await approved();
+    expect((await pick(r, "ovo")).status).toBe(400);
+    await db.booking.update({ where: { code: r.booking.code }, data: { status: "requested" } });
+    expect((await pick(r, "va_bca")).status).toBe(409);
   });
 });
 

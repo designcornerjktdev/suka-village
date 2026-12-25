@@ -66,6 +66,7 @@ const T = {
     refund: "Dikembalikan",
     tax: "Termasuk pajak",
     payTitle: "Cara bayar",
+    payPick: "Pilih QRIS, virtual account, e-wallet, atau kartu lewat tombol di bawah.",
     payBy: "Bayar sebelum",
     pay: "Bayar sekarang",
     view: "Lihat status pesanan",
@@ -90,6 +91,7 @@ const T = {
     refund: "Refunded",
     tax: "Tax included",
     payTitle: "How to pay",
+    payPick: "Choose QRIS, virtual account, e-wallet or card with the button below.",
     payBy: "Pay before",
     pay: "Pay now",
     view: "View booking status",
@@ -177,8 +179,8 @@ export function bookingEmail({
   ].join("");
 
   /* A VA with its number here (not one opened through DOKU Checkout). */
-  const method = methodInfo(b.payment.method);
-  const vaNumber = method.group === "va" && b.payment.reference && !isCheckoutLink(b.payment.reference) ? b.payment.reference : "";
+  const method = b.payment.method ? methodInfo(b.payment.method) : null;
+  const vaNumber = method?.group === "va" && b.payment.reference && !isCheckoutLink(b.payment.reference) ? b.payment.reference : "";
 
   const payBox =
     template === "awaiting_payment"
@@ -186,7 +188,7 @@ export function bookingEmail({
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.cream};">
             <tr><td style="padding:20px 22px;">
               <p style="margin:0 0 10px;font:600 11px/1.4 ${FONT};letter-spacing:0.14em;text-transform:uppercase;color:${C.soft};">${esc(t.payTitle)}</p>
-              <p style="margin:0;font:600 15px/1.5 ${FONT};color:${C.ink};">${esc(vars.metode)}</p>
+              <p style="margin:0;font:600 15px/1.5 ${FONT};color:${C.ink};">${esc(method ? vars.metode : t.payPick)}</p>
               ${vaNumber
                 ? /* The number alone on its line, no spaces and selectable as one
                      piece: a long press (or double click) copies it whole. Email

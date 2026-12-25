@@ -17,7 +17,7 @@ import { cancelBooking, changePaymentMethod, checkPayment } from "@/lib/booking/
 import { useBooking, useNow, useRooms, useSettings } from "@/lib/booking/hooks";
 import { GUEST_GROUPS, METHODS, isCheckoutLink, methodInfo } from "@/lib/booking/payments";
 import { fmtDate, fmtDateTime, formatPhone, idr } from "@/lib/booking/format";
-import type { Booking, BookingStatus } from "@/lib/booking/types";
+import type { Booking, BookingStatus, PaymentMethodId } from "@/lib/booking/types";
 
 /**
  * One page per booking, and the page every message links to.
@@ -25,7 +25,8 @@ import type { Booking, BookingStatus } from "@/lib/booking/types";
  * It is the whole after-sales journey in one place, and a three step tracker
  * at the top says where the booking is: made, paid, confirmed.
  *
- *   pending    how to pay, while the hold is running
+ *   pending    approved: the guest picks how to pay, then pays, while the
+ *              hold is running
  *   paid       WAITING: the money is in, and someone at the property is
  *              reviewing the booking. The page says so, says the room is
  *              still held, and says the answer comes by email.
@@ -84,15 +85,19 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
   const rooms = useRooms();
   const [notYet, setNotYet] = useState(false);
   const [changing, setChanging] = useState(false);
+  const [methodFailed, setMethodFailed] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
-  const method = methodInfo(booking.payment.method);
+  /* Null until the guest picks one here, after the admin accepts. */
+  const method = booking.payment.method ? methodInfo(booking.payment.method) : null;
+  /* No charge open yet (or DOKU refused it): the page asks how to pay first. */
+  const needsMethod = status === "pending" && !booking.payment.reference;
   const checkoutUrl =
     status === "pending" && isCheckoutLink(booking.payment.reference) ? booking.payment.reference : null;
 
   /* E-wallets leave the pop-up for a new tab: DOKU hands over to the wallet's
      own page (DANA), which refuses to be framed, so the pop-up hung loading. */
-  const inPopup = checkoutUrl !== null && method.group !== "ewallet";
+  const inPopup = checkoutUrl !== null && method?.group !== "ewallet";
 
   /* A VA, QRIS or card opened through DOKU Checkout pops DOKU's page up as soon as the order
      page opens, once per charge in this tab: a reload or a return from DOKU
@@ -145,6 +150,52 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
       setNotYet(!!b && b.status === "pending");
     });
 
+  const onPick = (id: PaymentMethodId) =>
+    run("method", async () => {
+      setMethodFailed(false);
+      const b = await changePaymentMethod(booking.code, id).catch(() => null);
+      setMethodFailed(!b);
+      if (b) setChanging(false);
+      setNotYet(false);
+    });
+
+  const methodPicker = (
+    <>
+      <div className="sv-pay sv-pay--compact" role="radiogroup" aria-label={needsMethod ? c.payTitle : o.changeMethod} aria-busy={busy === "method"}>
+        {GUEST_GROUPS.map((group) => {
+          const options = METHODS.filter((m) => m.group === group && settings.methods[m.id]);
+          if (!options.length) return null;
+          return (
+            <fieldset key={group} className="sv-pay-group">
+              <legend>
+                <span>{c.groups[group as keyof typeof c.groups]}</span>
+                {needsMethod ? <small>{c.groupHints[group as keyof typeof c.groupHints]}</small> : null}
+              </legend>
+              <div className="sv-pay-opts">
+                {options.map((m) => {
+                  /* Without an open charge nothing is chosen, so a method that failed can be tapped again. */
+                  const checked = !needsMethod && method?.id === m.id;
+                  return (
+                    <label key={m.id} className="sv-pay-opt" data-checked={checked ? "true" : undefined}>
+                      <input type="radio" name="method-change" className="sr-only" checked={checked} disabled={!!busy} onChange={() => onPick(m.id)} />
+                      <span className="sv-pay-radio" aria-hidden="true" />
+                      <MethodMark method={m} label={m.id === "card" ? c.groups.card : m.label} />
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          );
+        })}
+      </div>
+      {busy === "method" || methodFailed ? (
+        <p className="sv-bk-nudge" role="status">
+          {busy === "method" ? o.openingCharge : o.methodFailed}
+        </p>
+      ) : null}
+    </>
+  );
+
   /* `now` is 0 until the clock has ticked once in the browser: show the full
      window rather than a guess. */
   const left = now ? Math.max(0, Date.parse(booking.payment.expiresAt) - now) : Date.parse(booking.payment.expiresAt) - Date.parse(booking.createdAt);
@@ -171,7 +222,9 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
 
   const lead =
     status === "pending"
-      ? o.pendingLead
+      ? needsMethod
+        ? o.pickLead
+        : o.pendingLead
       : requested
         ? fill(o.requestLead, { name: firstName, email: booking.guest.email })
         : waiting
@@ -256,169 +309,145 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
                 </div>
               </div>
 
-              <div className="sv-pay-card-body">
-                <MethodMark method={method} label={method.id === "card" ? c.groups.card : method.label} />
-                {method.group === "va" && checkoutUrl ? (
-                  /* Opened through DOKU Checkout: the number lives on DOKU's page. */
-                  <>
-                    <p className="sv-pay-card-title">{fill(o.vaCheckoutTitle, { bank: method.bank ?? "" })}</p>
-                    {/* Opens as DOKU's pop-up over this page; the link is the fallback without script. */}
-                    <a
-                      className="sv-btn sv-btn--primary"
-                      href={booking.payment.reference}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        void openDokuCheckout(booking.payment.reference);
-                      }}
-                    >
-                      <span>{o.vaCheckoutGo}</span>
-                    </a>
-                    <ol className="sv-pay-steps">
-                      {o.vaCheckoutSteps.map((s) => (
-                        <li key={s}>{fill(s, { bank: method.bank ?? "" })}</li>
-                      ))}
-                    </ol>
-                  </>
-                ) : method.group === "va" ? (
-                  <>
-                    <p className="sv-pay-card-title">{fill(o.vaTitle, { bank: method.bank ?? "" })}</p>
-                    <button type="button" className="sv-copy sv-copy--va tnum" onClick={() => copy(booking.payment.reference, "ref")}>
-                      {booking.payment.reference.replace(/(\d{4})(?=\d)/g, "$1 ")}
-                      {copied === "ref" ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.6} aria-hidden="true" />}
-                      <span className="sr-only">{copied === "ref" ? o.copied : o.copy}</span>
-                    </button>
-                    <ol className="sv-pay-steps">
-                      {o.vaSteps.map((s) => (
-                        <li key={s}>{fill(s, { bank: method.bank ?? "" })}</li>
-                      ))}
-                    </ol>
-                  </>
-                ) : method.group === "qris" && checkoutUrl ? (
-                  /* Opened through DOKU Checkout: the code shows in DOKU's pop-up. */
-                  <>
-                    <p className="sv-pay-card-title">{o.qrisTitle}</p>
-                    <a
-                      className="sv-btn sv-btn--primary"
-                      href={checkoutUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        void openDokuCheckout(checkoutUrl);
-                      }}
-                    >
-                      <span>{o.vaCheckoutGo}</span>
-                    </a>
-                    <ol className="sv-pay-steps">
-                      {o.qrisCheckoutSteps.map((s) => (
-                        <li key={s}>{s}</li>
-                      ))}
-                    </ol>
-                  </>
-                ) : method.group === "qris" ? (
-                  <>
-                    <p className="sv-pay-card-title">{o.qrisTitle}</p>
-                    <QrisCode value={booking.payment.reference} label={o.qrisTitle} />
-                    <ol className="sv-pay-steps">
-                      {o.qrisSteps.map((s) => (
-                        <li key={s}>{s}</li>
-                      ))}
-                    </ol>
-                  </>
-                ) : method.group === "ewallet" ? (
-                  <>
-                    <p className="sv-pay-card-title">{fill(o.ewalletTitle, { wallet: method.label })}</p>
-                    {/* Checkout or not, a new tab: the wallet's own page cannot be framed. */}
-                    <a className="sv-btn sv-btn--primary" href={booking.payment.reference} target="_blank" rel="noopener noreferrer">
-                      <span>{fill(o.ewalletOpen, { wallet: method.label })}</span>
-                      <ArrowUpRight size={16} strokeWidth={1.6} aria-hidden="true" />
-                    </a>
-                    <ol className="sv-pay-steps">
-                      {o.ewalletSteps.map((s) => (
-                        <li key={s}>{fill(s, { wallet: method.label })}</li>
-                      ))}
-                    </ol>
-                  </>
-                ) : (
-                  <>
-                    <p className="sv-pay-card-title">{o.cardTitle}</p>
-                    {/* Through DOKU Checkout: DOKU's pop-up; the Payment Page opens a new tab. */}
-                    <a
-                      className="sv-btn sv-btn--primary"
-                      href={booking.payment.reference}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={
-                        checkoutUrl
-                          ? (e) => {
-                              e.preventDefault();
-                              void openDokuCheckout(checkoutUrl);
-                            }
-                          : undefined
-                      }
-                    >
-                      {checkoutUrl ? null : <CreditCard size={16} strokeWidth={1.6} aria-hidden="true" />}
-                      <span>{checkoutUrl ? o.vaCheckoutGo : o.cardGo}</span>
-                    </a>
-                    <p className="sv-pay-note">{o.cardNote}</p>
-                  </>
-                )}
-              </div>
-
-              <div className="sv-pay-card-actions">
-                <button type="button" className="sv-btn sv-btn--primary" onClick={onCheck} disabled={!!busy} aria-busy={busy === "check"}>
-                  {busy === "check" ? <LoaderCircle className="sv-spin" size={16} strokeWidth={1.8} aria-hidden="true" /> : <Check size={16} strokeWidth={1.8} aria-hidden="true" />}
-                  <span>{busy === "check" ? o.checking : o.paidCheck}</span>
-                </button>
-                <button type="button" className="sv-textlink" onClick={() => setChanging((v) => !v)} aria-expanded={changing}>
-                  {changing ? o.keepMethod : o.changeMethod}
-                </button>
-              </div>
-              {notYet ? (
-                <p className="sv-bk-nudge" role="status">
-                  {o.notYet}
-                </p>
-              ) : null}
-
-              {changing ? (
-                <div className="sv-pay sv-pay--compact" role="radiogroup" aria-label={o.changeMethod}>
-                  {GUEST_GROUPS.map((group) => {
-                    const options = METHODS.filter((m) => m.group === group && settings.methods[m.id]);
-                    if (!options.length) return null;
-                    return (
-                      <fieldset key={group} className="sv-pay-group">
-                        <legend>
-                          <span>{c.groups[group as keyof typeof c.groups]}</span>
-                        </legend>
-                        <div className="sv-pay-opts">
-                          {options.map((m) => (
-                            <label key={m.id} className="sv-pay-opt" data-checked={booking.payment.method === m.id ? "true" : undefined}>
-                              <input
-                                type="radio"
-                                name="method-change"
-                                className="sr-only"
-                                checked={booking.payment.method === m.id}
-                                disabled={!!busy}
-                                onChange={() =>
-                                  run("method", async () => {
-                                    await changePaymentMethod(booking.code, m.id);
-                                    setChanging(false);
-                                    setNotYet(false);
-                                  })
-                                }
-                              />
-                              <span className="sv-pay-radio" aria-hidden="true" />
-                              <MethodMark method={m} label={m.id === "card" ? c.groups.card : m.label} />
-                            </label>
+              {needsMethod || !method ? (
+                <>
+                  <div className="sv-pay-card-body">
+                    <p className="sv-pay-card-title">{c.payTitle}</p>
+                    <p className="sv-pay-note">{c.payLead}</p>
+                  </div>
+                  {methodPicker}
+                </>
+              ) : (
+                <>
+                  <div className="sv-pay-card-body">
+                    <MethodMark method={method} label={method.id === "card" ? c.groups.card : method.label} />
+                    {method.group === "va" && checkoutUrl ? (
+                      /* Opened through DOKU Checkout: the number lives on DOKU's page. */
+                      <>
+                        <p className="sv-pay-card-title">{fill(o.vaCheckoutTitle, { bank: method.bank ?? "" })}</p>
+                        {/* Opens as DOKU's pop-up over this page; the link is the fallback without script. */}
+                        <a
+                          className="sv-btn sv-btn--primary"
+                          href={booking.payment.reference}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            void openDokuCheckout(booking.payment.reference);
+                          }}
+                        >
+                          <span>{o.vaCheckoutGo}</span>
+                        </a>
+                        <ol className="sv-pay-steps">
+                          {o.vaCheckoutSteps.map((s) => (
+                            <li key={s}>{fill(s, { bank: method.bank ?? "" })}</li>
                           ))}
-                        </div>
-                      </fieldset>
-                    );
-                  })}
-                </div>
-              ) : null}
+                        </ol>
+                      </>
+                    ) : method.group === "va" ? (
+                      <>
+                        <p className="sv-pay-card-title">{fill(o.vaTitle, { bank: method.bank ?? "" })}</p>
+                        <button type="button" className="sv-copy sv-copy--va tnum" onClick={() => copy(booking.payment.reference, "ref")}>
+                          {booking.payment.reference.replace(/(\d{4})(?=\d)/g, "$1 ")}
+                          {copied === "ref" ? <Check size={16} strokeWidth={2} aria-hidden="true" /> : <Copy size={16} strokeWidth={1.6} aria-hidden="true" />}
+                          <span className="sr-only">{copied === "ref" ? o.copied : o.copy}</span>
+                        </button>
+                        <ol className="sv-pay-steps">
+                          {o.vaSteps.map((s) => (
+                            <li key={s}>{fill(s, { bank: method.bank ?? "" })}</li>
+                          ))}
+                        </ol>
+                      </>
+                    ) : method.group === "qris" && checkoutUrl ? (
+                      /* Opened through DOKU Checkout: the code shows in DOKU's pop-up. */
+                      <>
+                        <p className="sv-pay-card-title">{o.qrisTitle}</p>
+                        <a
+                          className="sv-btn sv-btn--primary"
+                          href={checkoutUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            void openDokuCheckout(checkoutUrl);
+                          }}
+                        >
+                          <span>{o.vaCheckoutGo}</span>
+                        </a>
+                        <ol className="sv-pay-steps">
+                          {o.qrisCheckoutSteps.map((s) => (
+                            <li key={s}>{s}</li>
+                          ))}
+                        </ol>
+                      </>
+                    ) : method.group === "qris" ? (
+                      <>
+                        <p className="sv-pay-card-title">{o.qrisTitle}</p>
+                        <QrisCode value={booking.payment.reference} label={o.qrisTitle} />
+                        <ol className="sv-pay-steps">
+                          {o.qrisSteps.map((s) => (
+                            <li key={s}>{s}</li>
+                          ))}
+                        </ol>
+                      </>
+                    ) : method.group === "ewallet" ? (
+                      <>
+                        <p className="sv-pay-card-title">{fill(o.ewalletTitle, { wallet: method.label })}</p>
+                        {/* Checkout or not, a new tab: the wallet's own page cannot be framed. */}
+                        <a className="sv-btn sv-btn--primary" href={booking.payment.reference} target="_blank" rel="noopener noreferrer">
+                          <span>{fill(o.ewalletOpen, { wallet: method.label })}</span>
+                          <ArrowUpRight size={16} strokeWidth={1.6} aria-hidden="true" />
+                        </a>
+                        <ol className="sv-pay-steps">
+                          {o.ewalletSteps.map((s) => (
+                            <li key={s}>{fill(s, { wallet: method.label })}</li>
+                          ))}
+                        </ol>
+                      </>
+                    ) : (
+                      <>
+                        <p className="sv-pay-card-title">{o.cardTitle}</p>
+                        {/* Through DOKU Checkout: DOKU's pop-up; the Payment Page opens a new tab. */}
+                        <a
+                          className="sv-btn sv-btn--primary"
+                          href={booking.payment.reference}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={
+                            checkoutUrl
+                              ? (e) => {
+                                  e.preventDefault();
+                                  void openDokuCheckout(checkoutUrl);
+                                }
+                              : undefined
+                          }
+                        >
+                          {checkoutUrl ? null : <CreditCard size={16} strokeWidth={1.6} aria-hidden="true" />}
+                          <span>{checkoutUrl ? o.vaCheckoutGo : o.cardGo}</span>
+                        </a>
+                        <p className="sv-pay-note">{o.cardNote}</p>
+                      </>
+                    )}
+                  </div>
+
+                  <div className="sv-pay-card-actions">
+                    <button type="button" className="sv-btn sv-btn--primary" onClick={onCheck} disabled={!!busy} aria-busy={busy === "check"}>
+                      {busy === "check" ? <LoaderCircle className="sv-spin" size={16} strokeWidth={1.8} aria-hidden="true" /> : <Check size={16} strokeWidth={1.8} aria-hidden="true" />}
+                      <span>{busy === "check" ? o.checking : o.paidCheck}</span>
+                    </button>
+                    <button type="button" className="sv-textlink" onClick={() => setChanging((v) => !v)} aria-expanded={changing}>
+                      {changing ? o.keepMethod : o.changeMethod}
+                    </button>
+                  </div>
+                  {notYet ? (
+                    <p className="sv-bk-nudge" role="status">
+                      {o.notYet}
+                    </p>
+                  ) : null}
+
+                  {changing ? methodPicker : null}
+                </>
+              )}
             </section>
           ) : null}
 
@@ -567,21 +596,23 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
                 <small className="tnum">{formatPhone(booking.guest.phone)}</small>
               </dd>
             </div>
-            <div>
-              <dt>{o.method}</dt>
-              <dd>
-                <span className="sv-order-method">
-                  {/* The name is written next to the logo, so the logo says nothing to screen readers. */}
-                  {method.logos.length ? <span aria-hidden="true"><MethodMark method={method} size="sm" label="" /></span> : null}
-                  <span>{method.id === "card" ? c.groups.card : method.label}</span>
-                </span>
-                {booking.payment.paidAt ? (
-                  <small>
-                    {o.paidAt} {fmtDateTime(booking.payment.paidAt, locale)}
-                  </small>
-                ) : null}
-              </dd>
-            </div>
+            {method ? (
+              <div>
+                <dt>{o.method}</dt>
+                <dd>
+                  <span className="sv-order-method">
+                    {/* The name is written next to the logo, so the logo says nothing to screen readers. */}
+                    {method.logos.length ? <span aria-hidden="true"><MethodMark method={method} size="sm" label="" /></span> : null}
+                    <span>{method.id === "card" ? c.groups.card : method.label}</span>
+                  </span>
+                  {booking.payment.paidAt ? (
+                    <small>
+                      {o.paidAt} {fmtDateTime(booking.payment.paidAt, locale)}
+                    </small>
+                  ) : null}
+                </dd>
+              </div>
+            ) : null}
           </dl>
           <div className="sv-bk-breakdown">
             <ul>

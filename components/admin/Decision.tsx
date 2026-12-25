@@ -38,7 +38,7 @@ export default function Decision({ booking, compact = false }: { booking: Bookin
     const r = await confirmBooking(booking.code);
     setBusy(null);
     if (!r) toast(`${booking.code} tidak bisa diterima: kamarnya sudah terisi pesanan lain, atau status sudah berubah.`);
-    else toast(paid ? `${booking.code} diterima. Email konfirmasi terkirim.` : `${booking.code} diterima. Tamu dikirimi cara pembayaran.`);
+    else toast(paid ? `${booking.code} diterima. Email konfirmasi terkirim.` : `${booking.code} diterima. Tamu dikirimi link untuk memilih cara bayar.`);
   };
 
   const reject = async () => {

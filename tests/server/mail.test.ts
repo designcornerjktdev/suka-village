@@ -103,6 +103,15 @@ describe("sendTemplates", () => {
     expect(await verifyAccess(code, link![1])).toBe(true);
   });
 
+  it("no payment method picked yet: the email says to choose one, and names none", async () => {
+    const code = await booked({ method: undefined });
+    const { transport, sent } = recorder();
+    await sendTemplates(code, ["awaiting_payment"], { transport });
+    expect(sent[0].html).toContain("Pilih QRIS, virtual account, e-wallet, atau kartu lewat tombol di bawah.");
+    expect(sent[0].html).not.toContain("BCA");
+    expect(sent[0].html).not.toContain("dipilih di halaman pesanan");
+  });
+
   it("uses the room names as edited in the admin", async () => {
     await db.room.update({ where: { unit: "mainVilla" }, data: { name: "Villa Utama" } });
     const code = await booked();

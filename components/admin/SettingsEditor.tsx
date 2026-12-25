@@ -96,7 +96,7 @@ function PaymentTab({ draft, update }: TabProps) {
   return (
     <div className="ad-stack">
       <Card title="Cara bayar yang tampil ke tamu">
-        <p className="ad-muted">Yang dimatikan tidak muncul di langkah pembayaran. Penyedia pembayaran (misal Xendit atau Midtrans) harus mengaktifkan metode yang sama.</p>
+        <p className="ad-muted">Tamu memilihnya di halaman pesanan setelah pesanan disetujui. Yang dimatikan tidak muncul. Penyedia pembayaran (misal Xendit atau Midtrans) harus mengaktifkan metode yang sama.</p>
         <div className="ad-method-groups">
           {groups.map((g) => (
             <div key={g} className="ad-method-group">
