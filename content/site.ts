@@ -20,7 +20,7 @@ export const brand = {
 /* OWNER — Linktree, "Reservation Villa & Resto Here". The starting number, and
    the stand-in when Admin → Pengaturan holds none; the number in use is the
    one set there. */
-export const whatsapp = { number: "6287726100010" } as const;
+export const whatsapp = { number: "6285181746015" } as const;
 
 /** Digits for wa.me (62812...) from the number as the admin typed it:
     "+62 812-3456-7890", "0812 3456 7890", "812...". Not a number: the one above. */
