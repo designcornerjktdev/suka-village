@@ -120,3 +120,11 @@ describe("requireAdmin", () => {
     expect(ok).toMatchObject({ email: "owner@sukavillage.com" });
   });
 });
+
+describe("login rate limit per account", () => {
+  it("stops guesses at one account from many addresses after 10 a minute", async () => {
+    for (let i = 0; i < 10; i++) expect((await loginRoute(post("/api/admin/login", { login: "owner", password: "salah-salah-salah" }))).status).toBe(401);
+    expect((await loginRoute(post("/api/admin/login", { login: "OWNER ", password: "kata-sandi-panjang" }))).status).toBe(429);
+    expect((await loginRoute(post("/api/admin/login", { login: "lain", password: "salah-salah-salah" }))).status).toBe(401);
+  });
+});

@@ -17,4 +17,4 @@ export async function rateLimit(key: string, limit: number, now = new Date()): P
 }
 
 /** Per-minute limits (docs/BACKEND.md §2: rate-limit what can be guessed or abused). */
-export const LIMITS = { promoCheck: 10, createBooking: 5, lookup: 5, login: 5 } as const;
+export const LIMITS = { promoCheck: 10, createBooking: 5, lookup: 5, login: 5, loginAccount: 10 } as const;
