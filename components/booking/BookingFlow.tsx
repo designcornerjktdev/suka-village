@@ -9,8 +9,8 @@ import { photos, waHref } from "@/content/site";
 import { fill, getDict, guestsText, nightsText } from "@/content/dict";
 import { localePath, type Locale } from "@/content/i18n";
 import { checkPromo, createBooking } from "@/lib/booking/api";
-import { useOccupancy, usePromo, useRates, useRoomName, useRooms, useSellableRooms, useSettings } from "@/lib/booking/hooks";
-import { anyTaken, freeFor, fullFor, unitStatus } from "@/lib/booking/occupancy";
+import { useOccupancy, usePromo, useRates, useRoomName, useListedRooms, useSellableRooms, useSettings } from "@/lib/booking/hooks";
+import { anyTaken, freeOrAsk, fullFor, unitStatus } from "@/lib/booking/occupancy";
 import { fromRate, quote } from "@/lib/booking/pricing";
 import { applyPromo, promoProblem } from "@/lib/booking/promo";
 import { GUEST_GROUPS, METHODS } from "@/lib/booking/payments";
@@ -55,19 +55,8 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
   const rates = useRates();
   /* Rooms as the admin has edited them: names, sizes and photographs here are
      the CMS's, not the code's. */
-  const allRooms = useRooms();
+  const rooms = useListedRooms();
   const sellable = useSellableRooms();
-  /* A room shows here once it is for sale, or, while it is not, once it has a
-     price and a photograph to show (the guest is pointed to WhatsApp). A room
-     the owner has only just added, with neither, stays out of sight. */
-  const rooms = useMemo(
-    () =>
-      allRooms.filter((u) => {
-        const rate = rates.find((r) => r.unit === u.unit);
-        return !!rate && (rate.bookable || (fromRate(rate) > 0 && u.photos.length > 0));
-      }),
-    [allRooms, rates],
-  );
 
   const roomName = useRoomName();
   const settings = useSettings();
@@ -147,11 +136,12 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
   const enabledMethods = METHODS.filter((m) => m.group !== "manual" && settings.methods[m.id]);
 
   /* With rooms picked, a night is full if any of them is taken. Before that,
-     it is full when every room on sale is taken, and the line over the
+     it is full when every room shown is taken, and the line over the
      calendar says how many rooms are free for the dates chosen. */
   const sellableUnits = sellable.map((r) => r.unit);
-  const isTaken = picked.length ? anyTaken(occ, picked) : fullFor(occ, sellableUnits);
-  const freeRooms = picked.length ? undefined : freeFor(occ, sellableUnits);
+  const listedUnits = rooms.map((r) => r.unit);
+  const isTaken = picked.length ? anyTaken(occ, picked) : fullFor(occ, listedUnits);
+  const freeRooms = picked.length ? undefined : freeOrAsk(occ, sellableUnits, listedUnits);
 
   /* --- Navigation ---------------------------------------------------------- */
 

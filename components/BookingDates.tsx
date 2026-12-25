@@ -2,8 +2,8 @@
 
 import type { DateRange } from "react-day-picker";
 import type { Locale } from "@/content/i18n";
-import { useOccupancy, useSellableRooms } from "@/lib/booking/hooks";
-import { freeFor, fullFor } from "@/lib/booking/occupancy";
+import { useListedRooms, useOccupancy, useSellableRooms } from "@/lib/booking/hooks";
+import { freeOrAsk, fullFor } from "@/lib/booking/occupancy";
 import { startOfToday } from "./dates";
 import RangeCalendar from "./RangeCalendar";
 
@@ -14,7 +14,7 @@ import RangeCalendar from "./RangeCalendar";
  *
  * Days are closed by the night aware rule in lib/booking/occupancy.ts, fed by
  * the same store the booking flow and the admin use. A day is full when
- * every room on sale is taken that night.
+ * every room shown is taken that night.
  */
 export default function BookingDates({
   locale,
@@ -30,7 +30,8 @@ export default function BookingDates({
   stacked?: boolean;
 }) {
   const occ = useOccupancy();
-  const units = useSellableRooms().map((r) => r.unit);
+  const sellable = useSellableRooms().map((r) => r.unit);
+  const listed = useListedRooms().map((r) => r.unit);
 
   return (
     <RangeCalendar
@@ -40,8 +41,8 @@ export default function BookingDates({
       months={months}
       stacked={stacked}
       today={startOfToday()}
-      isTaken={fullFor(occ, units)}
-      freeRooms={freeFor(occ, units)}
+      isTaken={fullFor(occ, listed)}
+      freeRooms={freeOrAsk(occ, sellable, listed)}
     />
   );
 }

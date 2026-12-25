@@ -77,6 +77,17 @@ export function freeFor(occ: Occupancy, among: UnitId[]) {
   };
 }
 
+/** freeFor over the rooms on sale, plus `askUs`: none of them is free, but a
+    room that is shown and not bookable online is, so the guest can still ask
+    on WhatsApp. When that is false too, the dates really are full. */
+export function freeOrAsk(occ: Occupancy, sellable: UnitId[], listed: UnitId[]) {
+  const offline = listed.filter((u) => !sellable.includes(u));
+  return (from: Date, to: Date) => {
+    const { free, total } = freeFor(occ, sellable)(from, to);
+    return { free, total, askUs: free === 0 && freeFor(occ, offline)(from, to).free > 0 };
+  };
+}
+
 /** Same, but taken for ANY of them: picking several rooms needs all free. */
 export function anyTaken(occ: Occupancy, among: UnitId[]) {
   return (date: Date) => {

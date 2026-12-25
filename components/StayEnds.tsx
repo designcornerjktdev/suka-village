@@ -3,10 +3,12 @@
 import type { DateRange } from "react-day-picker";
 import { RotateCcw } from "lucide-react";
 import { fill, getDict, nightsText } from "@/content/dict";
+import { waHref } from "@/content/site";
+import { useSettings } from "@/lib/booking/hooks";
 import type { Locale } from "@/content/i18n";
 import { nightsBetween } from "./dates";
 
-export type FreeRooms = (from: Date, to: Date) => { free: number; total: number };
+export type FreeRooms = (from: Date, to: Date) => { free: number; total: number; askUs?: boolean };
 
 /**
  * The two ends of the stay, over the calendar, and one line under them that
@@ -34,6 +36,7 @@ export default function StayEnds({
 }) {
   const t = getDict(locale);
   const a = t.avail;
+  const settings = useSettings();
   const from = range?.from;
   const to = range?.to;
   const choosingOut = !!from && !to;
@@ -44,13 +47,27 @@ export default function StayEnds({
     d.toLocaleDateString(locale === "id" ? "id-ID" : "en-GB", { weekday: "short", day: "numeric", month: "short" });
 
   let status = a.pickIn;
-  let tone: "warn" | "stop" | undefined;
+  let tone: "info" | "warn" | "stop" | undefined;
+  let ask: React.ReactNode = null;
   if (choosingOut) status = a.pickOut;
   else if (nights) {
     const n = nightsText(t, nights);
     let more = "";
     if (rooms) {
-      if (rooms.free === 0) {
+      if (rooms.askUs) {
+        const [before, after] = a.noOnline.split("{wa}");
+        const message = `${t.common.waHello} (${fmt(from!)} - ${fmt(to!)})`;
+        ask = (
+          <>
+            {before}
+            <a href={waHref(message, settings.contact.whatsapp)} target="_blank" rel="noopener noreferrer">
+              WhatsApp
+            </a>
+            {after}
+          </>
+        );
+        tone = "info";
+      } else if (rooms.free === 0) {
         more = a.noneFree;
         tone = "stop";
       } else if (rooms.free === 1 && rooms.total > 1) {
@@ -87,7 +104,10 @@ export default function StayEnds({
 
       <div className="sv-ends-status">
         <p aria-live="polite" data-tone={tone}>
-          {status}
+          <span>
+            {status}
+            {ask ? <> · {ask}</> : null}
+          </span>
         </p>
         {from ? (
           <button type="button" className="sv-ends-clear" onClick={() => onSelect(undefined)}>

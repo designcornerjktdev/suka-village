@@ -161,6 +161,8 @@ type Copy = {
     someFree: string;
     lastRoom: string;
     noneFree: string;
+    /** "{wa}" becomes the WhatsApp link. */
+    noOnline: string;
     moreMonths: string;
   };
   checkout: {
@@ -589,6 +591,7 @@ const id: Copy = {
     someFree: "{n} dari {total} kamar tersedia",
     lastRoom: "Tinggal 1 kamar untuk tanggal ini",
     noneFree: "Tidak ada kamar yang kosong di semua malam ini. Coba geser tanggalnya.",
+    noOnline: "Pemesanan online sedang tidak tersedia. Pesan atau cek ketersediaan lewat {wa}.",
     moreMonths: "Tampilkan bulan berikutnya",
   },
   checkout: {
@@ -1039,6 +1042,7 @@ const en: Copy = {
     someFree: "{n} of {total} rooms available",
     lastRoom: "Only 1 room left for these dates",
     noneFree: "No single room is free for all of these nights. Try moving the dates.",
+    noOnline: "Online booking is unavailable for now. Book or check availability on {wa}.",
     moreMonths: "Show more months",
   },
   checkout: {

@@ -1,5 +1,6 @@
 "use client";
 
+import { fromRate } from "./pricing";
 import { useMemo, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import useSWR from "swr";
@@ -117,6 +118,22 @@ export function useContent(): Content {
 export function useRooms(): Room[] {
   const { rooms } = useCatalog();
   return useMemo(() => rooms.filter((r) => !r.archived), [rooms]);
+}
+
+/** The rooms a guest is shown: on sale, or, while not bookable online, with a
+ *  price and a photograph (the guest is pointed to WhatsApp). A room the owner
+ *  has only just added, with neither, stays out of sight. */
+export function useListedRooms() {
+  const rooms = useRooms();
+  const { rates } = useCatalog();
+  return useMemo(
+    () =>
+      rooms.filter((u) => {
+        const rate = rates.find((r) => r.unit === u.unit);
+        return !!rate && (rate.bookable || (fromRate(rate) > 0 && u.photos.length > 0));
+      }),
+    [rooms, rates],
+  );
 }
 
 /** The rooms a guest can actually book online. A room the owner has just
