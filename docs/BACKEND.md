@@ -95,7 +95,23 @@ requested ───┼──────── rejected   (admin; nothing paid, 
   and the admins get an email alert when it is made. It holds **no nights**:
   two requests for the same dates may both wait, and the second one to be
   accepted is refused with `unavailable` (409). A new request is still
-  refused if its nights are already held. It counts as a promo use.
+  refused if its nights are already held.
+- **Abuse limits** (a request costs nothing to send). One guest (same email
+  or phone) may have `MAX_OPEN_REQUESTS` (2) waiting, else `too_many`; 3
+  website bookings per guest email per hour (429 `too_many`), on top of the
+  per-address limit; one admin alert per guest email per 10 minutes.
+  Website dates: check-in from today (Jakarta), at most `MAX_DAYS_AHEAD`
+  (365) ahead and `MAX_NIGHTS` (30) long; guests within the rooms'
+  `maxGuests` when every room states one. The admin's own bookings skip these.
+- A request does **not** use a promo's quota; Terima checks it again and, if
+  it is now over, keeps the guest's price and writes "Kuota promo
+  terlampaui" in the history. Terima is refused (400) once the arrival day
+  has passed.
+- **Double payment.** Money from DOKU for a booking already paid another
+  way (by hand, or on another of its charges) is acknowledged, flagged
+  `refundOwed`, written in the history and emailed to every admin, once per
+  charge. "Sudah dibayar manual" warns while a DOKU Checkout link (which
+  cannot be closed) is still open.
 - It lapses after `REQUEST_HOURS` (24, lib/server/bookings.ts), stored in
   `payment.expiresAt` until accepted.
 - **Terima** (`POST .../confirm`) on a request: claims the nights, resets
@@ -139,6 +155,7 @@ same return shapes.
 | `getBooking` / `useBooking` | `GET /api/bookings/:code?t=token` | Only with a valid token (see §5). |
 | `findBooking` | `POST /api/bookings/lookup {code, email}` | Both must match. Rate-limit. Respond the same way whether or not the code exists. |
 | `checkPayment` | `POST /api/bookings/:code/check-payment` | Ask the gateway for the charge status (the webhook is still the source of truth). |
+| (order page) | `GET /api/bookings/:code/invoice?t=` | The paid invoice PDF (same as the `confirmed` email attachment), with the order-page token; 404 unless paid. |
 | `changePaymentMethod` | `POST /api/bookings/:code/payment-method` | Cancel the old charge, create a new one; keep the original `expiresAt`. |
 | `cancelBooking` (guest) | `POST /api/bookings/:code/cancel` | Only while `pending` (after paying, the guest asks the property). Release nights, email `cancelled`. |
 | — | `POST /api/webhooks/payment` | **Verify the gateway signature / callback token.** Idempotent (the same event can arrive twice). On paid: `pending` → `confirmed` (the admin accepted before), `paidAt`, email `confirmed`. On expired/failed: `expired`, email `expired`. `simulateGateway()` in api.ts is the prototype stand-in for this — delete it. |
@@ -233,9 +250,9 @@ exactly this HTML (`MessagePreview.tsx`).
 |---|---|
 | `awaiting_payment` | admin accepts a request (or books unpaid by hand): how to pay |
 | `requested` | website booking made: "received, reviewing, nothing to pay yet" |
-| `payment_received` | old flow only (paid before the admin accepted) |
-| `confirmed` | admin accepts / admin marks paid by hand |
-| `rejected` | admin rejects (carries `{alasan}`, promises the refund) |
+| `payment_received` | old flow only (paid before the admin accepted); hidden from the admin's template lists |
+| `confirmed` | payment arrives (DOKU, "Saya sudah bayar", or the admin marks it paid; also Terima on an old-flow `paid` booking): "payment received, booking confirmed", paid invoice PDF attached |
+| `rejected` | admin rejects, or a clashing booking was paid (carries `{alasan}`; nothing was paid, so no refund is promised) |
 | `expired` | hold job or gateway expiry |
 | `cancelled` | guest or admin cancels |
 | `reminder` | daily job, the day before `checkIn`, for `confirmed` bookings |

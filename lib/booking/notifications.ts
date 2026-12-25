@@ -13,8 +13,10 @@ import { isCheckoutLink, methodInfo } from "./payments";
  *   requested         right after a website booking is made: waiting for the
  *                     admin to accept, nothing to pay yet
  *   awaiting_payment  when the admin accepts (or an admin books unpaid)
- *   payment_received  old flow only (paid before the admin accepted)
- *   confirmed         when the payment arrives (or the admin marks it paid)
+ *   payment_received  old flow only (paid before the admin accepted); hidden
+ *                     from the admin's lists, see TEMPLATE_CHOICES
+ *   confirmed         when the payment arrives (or the admin marks it paid):
+ *                     "payment received, booking confirmed", with the invoice
  *   rejected          when the admin rejects
  *   expired           when the request or the payment window runs out
  *   cancelled         when the guest or the admin cancels
@@ -45,8 +47,8 @@ export const VARIABLES = [
 export const TEMPLATE_LABELS: Record<TemplateId, string> = {
   requested: "Pesanan diajukan, menunggu persetujuan",
   awaiting_payment: "Disetujui, menunggu pembayaran",
-  payment_received: "Pembayaran diterima, menunggu konfirmasi",
-  confirmed: "Pesanan dikonfirmasi",
+  payment_received: "Sudah bayar, menunggu konfirmasi (alur lama)",
+  confirmed: "Pembayaran diterima, terkonfirmasi",
   rejected: "Pesanan ditolak",
   expired: "Waktu bayar habis",
   cancelled: "Dibatalkan",
@@ -59,7 +61,11 @@ export const TEMPLATE_LABELS: Record<TemplateId, string> = {
  * the map, so the text does not repeat them. Bump TEMPLATES_REV when these
  * change, so a stored demo takes the new wording.
  */
-export const TEMPLATES_REV = 3;
+export const TEMPLATES_REV = 4;
+
+/** The emails the admin edits and resends. `payment_received` belongs to the
+    old flow (paid before the admin accepted) and is left out. */
+export const TEMPLATE_CHOICES = (Object.keys(TEMPLATE_LABELS) as TemplateId[]).filter((t) => t !== "payment_received");
 
 export const DEFAULT_TEMPLATES: Record<TemplateId, Template> = {
   requested: {
@@ -93,12 +99,13 @@ export const DEFAULT_TEMPLATES: Record<TemplateId, Template> = {
     },
   },
   confirmed: {
-    subject: { id: "Pesanan {kode} terkonfirmasi", en: "Booking {kode} confirmed" },
+    subject: { id: "Pembayaran diterima, pesanan {kode} terkonfirmasi", en: "Payment received, booking {kode} confirmed" },
     email: {
-      id: "Halo {nama},\n\nPesanan {kode} sudah dikonfirmasi. Kamar Anda siap, dan kami menantikan kedatangan Anda.\n\nSampai jumpa di Suka Village.",
-      en: "Hello {nama},\n\nBooking {kode} is confirmed. Your room is ready, and we look forward to welcoming you.\n\nSee you at Suka Village.",
+      id: "Halo {nama},\n\nPembayaran sebesar {total} untuk pesanan {kode} sudah kami terima. Terima kasih! Pesanan Anda kini terkonfirmasi, dan kamar sudah kami siapkan untuk {checkin} sampai {checkout}.\n\nInvoice lunas terlampir di email ini.\n\nSampai jumpa di Suka Village.",
+      en: "Hello {nama},\n\nWe have received your payment of {total} for booking {kode}. Thank you! Your booking is now confirmed, and your room is ready for {checkin} to {checkout}.\n\nThe paid invoice is attached to this email.\n\nSee you at Suka Village.",
     },
   },
+
   rejected: {
     subject: {
       id: "Pesanan {kode} tidak dapat kami konfirmasi",
@@ -132,9 +139,55 @@ export const DEFAULT_TEMPLATES: Record<TemplateId, Template> = {
   },
 };
 
-/** Stored settings plus any template added since they were saved (e.g. `requested`). */
+/**
+ * Default wording replaced on 25 Dec 2026, when guests stopped paying before
+ * the admin accepts (a rejected request was paid nothing, so it owes no
+ * refund). A stored template still word for word one of these was never
+ * edited by the owner, so it takes the current default; an edited one is kept.
+ */
+const PREVIOUS_DEFAULTS: Partial<Record<TemplateId, Template>> = {
+  confirmed: {
+    subject: { id: "Pesanan {kode} terkonfirmasi", en: "Booking {kode} confirmed" },
+    email: {
+      id: "Halo {nama},\n\nPesanan {kode} sudah dikonfirmasi. Kamar Anda siap, dan kami menantikan kedatangan Anda.\n\nSampai jumpa di Suka Village.",
+      en: "Hello {nama},\n\nBooking {kode} is confirmed. Your room is ready, and we look forward to welcoming you.\n\nSee you at Suka Village.",
+    },
+  },  awaiting_payment: {
+    subject: {
+      id: "Selesaikan pembayaran pesanan {kode}",
+      en: "Complete the payment for booking {kode}",
+    },
+    email: {
+      id: "Halo {nama},\n\nTerima kasih sudah memesan di Suka Village. Kamar Anda kami tahan sampai {batas}. Selesaikan pembayaran sebelum waktu itu, supaya pesanan tidak batal otomatis.\n\nSalam hangat,\nSuka Village",
+      en: "Hello {nama},\n\nThank you for booking Suka Village. We are holding your room until {batas}. Please complete the payment before then, so the booking is not cancelled automatically.\n\nWarm regards,\nSuka Village",
+    },
+  },  rejected: {
+    subject: {
+      id: "Pesanan {kode} tidak dapat kami konfirmasi",
+      en: "We could not confirm booking {kode}",
+    },
+    email: {
+      id: "Halo {nama},\n\nMohon maaf, pesanan {kode} untuk {checkin} sampai {checkout} tidak dapat kami konfirmasi.\n\nAlasan: {alasan}\n\nPembayaran Anda sebesar {total} akan kami kembalikan sepenuhnya. Tim kami akan menghubungi Anda untuk prosesnya.\n\nSekali lagi mohon maaf,\nSuka Village",
+      en: "Hello {nama},\n\nWe are sorry: we could not confirm booking {kode} for {checkin} to {checkout}.\n\nReason: {alasan}\n\nYour payment of {total} will be refunded in full. Our team will be in touch about the refund.\n\nWith our apologies,\nSuka Village",
+    },
+  },  expired: {
+    subject: { id: "Waktu pembayaran pesanan {kode} habis", en: "Payment time for booking {kode} has run out" },
+    email: {
+      id: "Halo {nama},\n\nWaktu pembayaran untuk pesanan {kode} sudah habis, jadi kamar kami lepas. Kalau masih ingin menginap, tanggal yang sama mungkin masih kosong.\n\nSuka Village",
+      en: "Hello {nama},\n\nThe payment time for booking {kode} has run out, so the room has been released. If you would still like to stay, the same dates may still be open.\n\nSuka Village",
+    },
+  },};
+
+const sameTemplate = (a: Template, b: Template) =>
+  a.subject.id === b.subject.id && a.subject.en === b.subject.en && a.email.id === b.email.id && a.email.en === b.email.en;
+
+/** Stored settings plus any template added since they were saved (e.g. `requested`), and unedited old defaults brought up to date. */
 export function withTemplateDefaults<S extends { templates: Record<TemplateId, Template> }>(s: S): S {
-  return { ...s, templates: { ...structuredClone(DEFAULT_TEMPLATES), ...s.templates } };
+  const templates = { ...structuredClone(DEFAULT_TEMPLATES), ...s.templates };
+  for (const [id, old] of Object.entries(PREVIOUS_DEFAULTS) as [TemplateId, Template][]) {
+    if (templates[id] && sameTemplate(templates[id], old)) templates[id] = structuredClone(DEFAULT_TEMPLATES[id]);
+  }
+  return { ...s, templates };
 }
 
 export function variablesFor(

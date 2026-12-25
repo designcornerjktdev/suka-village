@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
+import { HOLDING } from "@/lib/booking/types";
 import type { Booking, BookingStatus, CreateInput, CreateResult, Guest, HistoryEvent, Settings, TemplateId, UnitId } from "@/lib/booking/types";
-import { bookingCode, isValidEmail, nightsOf, normalizePhone } from "@/lib/booking/format";
+import { addDays, bookingCode, isValidEmail, nightsOf, normalizePhone } from "@/lib/booking/format";
 import { quote } from "@/lib/booking/pricing";
 import { applyPromo } from "@/lib/booking/promo";
 import { withTemplateDefaults } from "@/lib/booking/notifications";
@@ -25,6 +26,11 @@ export async function readSettings(tx: Tx | typeof db = db): Promise<Settings> {
 
 /** How long an admin has to accept a website booking before it lapses. */
 export const REQUEST_HOURS = 24;
+/** Requests one guest (by email or phone) may have waiting at once. */
+export const MAX_OPEN_REQUESTS = 2;
+/** Longest stay, and how far ahead, a guest may book on the website. */
+export const MAX_NIGHTS = 30;
+export const MAX_DAYS_AHEAD = 365;
 
 /**
  * Requests the admin did not answer in time, and pending bookings whose
@@ -80,10 +86,21 @@ export async function createBooking(input: CreateInput, opts: { now?: Date } = {
   }
   const units = [...new Set(input.units)];
   const nights = nightsOf(input.checkIn, input.checkOut);
+  /* What the booking page already prevents, enforced here for anyone calling
+     the API directly. The admin may record anything (a past stay, a long one). */
+  const today = jakartaToday(now);
+  if (!admin && (input.checkIn < today || input.checkIn > addDays(today, MAX_DAYS_AHEAD) || nights.length > MAX_NIGHTS)) {
+    return { ok: false, error: "invalid" };
+  }
 
   try {
     const result = await runTx(async (tx) => {
       await expireLapsed(tx, now);
+
+      if (!admin) {
+        const open = await tx.booking.count({ where: { status: "requested", deletedAt: null, OR: [{ guestEmail: email }, { guestPhone: phone }] } });
+        if (open >= MAX_OPEN_REQUESTS) throw new Refused({ ok: false, error: "too_many" });
+      }
 
       const rooms = await tx.room.findMany({ where: { unit: { in: units }, archived: false }, include: { rate: true } });
       const gone = units.filter((u) => !rooms.some((r) => r.unit === u));
@@ -99,6 +116,11 @@ export async function createBooking(input: CreateInput, opts: { now?: Date } = {
         if (closed.length) throw new Refused({ ok: false, error: "not_bookable", units: closed });
         const short = units.filter((u) => nights.length < (rateOf(u)?.minNights ?? 1));
         if (short.length) throw new Refused({ ok: false, error: "min_nights", units: short });
+        /* Capacity: only when every chosen room states its maximum. */
+        const caps = units.map((u) => rateOf(u)?.maxGuests);
+        if (caps.every((c) => typeof c === "number") && input.guests > caps.reduce<number>((sum, c) => sum + (c ?? 0), 0)) {
+          throw new Refused({ ok: false, error: "invalid" });
+        }
       }
 
       let q = quote(rates, input.checkIn, input.checkOut, units);
@@ -226,6 +248,9 @@ async function transition(
   }
 }
 
+/** History text when accepting a request goes past its promo's quota. */
+export const PROMO_OVER_QUOTA = "Kuota promo terlampaui";
+
 /** Shown to the guest whose request lost the room to a booking that was paid. */
 export const CLASH_REASON = "Kamar sudah terisi untuk tanggal tersebut.";
 
@@ -297,10 +322,25 @@ export async function approve(code: string, adminId: string, now = new Date()): 
     { by: "admin", adminId },
     async (tx) => {
       const b = await tx.booking.findUniqueOrThrow({ where: { code }, include: { units: true } });
+      /* A request left unanswered past its arrival day cannot become a stay. */
+      if (toDay(b.checkIn) < jakartaToday(now)) throw new Stop("invalid");
       const claimed = await claimNights(tx, b.units.map((u) => u.unit as UnitId), nightsOf(toDay(b.checkIn), toDay(b.checkOut)), { bookingCode: code });
       if (!claimed.ok) throw new Stop("unavailable");
       const settings = await readSettings(tx);
       await tx.payment.update({ where: { bookingCode: code }, data: { expiresAt: new Date(now.getTime() + settings.holdMinutes * 60_000) } });
+      /* The promo's quota counts accepted bookings, so it is checked again
+         here. Over it, the booking keeps the price the guest was shown; the
+         admin is told in the history. */
+      if (b.promoId) {
+        const promo = await tx.promo.findUnique({ where: { id: b.promoId } });
+        if (promo?.quota != null) {
+          await tx.promo.update({ where: { id: promo.id }, data: { active: promo.active } });
+          const uses = await tx.booking.count({ where: { promoId: promo.id, status: { in: HOLDING }, deletedAt: null } });
+          if (uses > promo.quota) {
+            await tx.bookingEvent.create({ data: { bookingCode: code, by: "system", event: `${PROMO_OVER_QUOTA} (${promo.code}, ${uses - 1} dari ${promo.quota} sudah terpakai); potongan tetap berlaku`, at: now } });
+          }
+        }
+      }
       return { event: "Pesanan disetujui admin, menunggu pembayaran" };
     },
     now,

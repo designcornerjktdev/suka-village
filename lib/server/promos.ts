@@ -25,8 +25,9 @@ export async function findUsablePromo(
   if (!found) return { ok: false, error: "not_found" };
   const locked = await tx.promo.update({ where: { id: found.id }, data: { active: found.active } });
   const promo = toPromo(locked);
-  /* A request waiting for the admin counts too, so accepting it never overruns the quota. */
-  const uses = await tx.booking.count({ where: { promoId: promo.id, status: { in: [...HOLDING, "requested"] }, deletedAt: null } });
+  /* Accepted bookings only: a request costs nothing to send, so requests
+     cannot use a quota up (approve checks it again). */
+  const uses = await tx.booking.count({ where: { promoId: promo.id, status: { in: HOLDING }, deletedAt: null } });
   const problem = promoProblem(promo, { nights: nightsOf(ctx.checkIn, ctx.checkOut).length, units: ctx.units, today: ctx.today, uses });
   return problem ? { ok: false, error: problem, promo } : { ok: true, promo };
 }

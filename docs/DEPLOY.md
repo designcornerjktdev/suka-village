@@ -94,8 +94,14 @@ Batas percobaan (login admin, cek promo, booking, cek pesanan) memakai
 alamat **terakhir** di header `X-Forwarded-For`, yaitu yang ditambahkan proxy
 hosting; alamat sebelumnya bisa ditulis sendiri oleh pengunjung. Setelah
 deploy, cek sekali: dua permintaan dari jaringan berbeda harus terhitung
-terpisah. Bila hosting memakai lebih dari satu proxy di depan aplikasi,
-sesuaikan `clientIp` di `lib/server/http.ts`.
+terpisah. Bila hosting memakai lebih dari satu proxy di depan aplikasi
+(misalnya Cloudflare lalu nginx), isi `TRUST_PROXY_HOPS` dengan jumlahnya
+(default 1).
+
+Ini hanya aman bila aplikasi **tidak bisa diakses langsung** tanpa lewat
+proxy: jalankan dengan `npx next start -H 127.0.0.1` (atau tutup port 3000
+di firewall). Kalau port 3000 terbuka ke internet, siapa pun bisa menulis
+header `X-Forwarded-For` sendiri dan melewati semua batas percobaan.
 
 ### Kunci RSA untuk DOKU (SNAP)
 

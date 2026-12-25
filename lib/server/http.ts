@@ -12,11 +12,18 @@ export const notFound = () => json({ ok: false, error: "not_found" }, 404);
  * The visitor's address, for rate limits. The LAST X-Forwarded-For entry is
  * the one the host's proxy appended; earlier entries are whatever the visitor
  * sent, so trusting the first would let anyone dodge a limit by writing their
- * own header. (Behind more than one proxy, revisit this; docs/DEPLOY.md §3.)
+ * own header. More than one proxy: set TRUST_PROXY_HOPS (docs/DEPLOY.md).
  */
 export function clientIp(req: Request): string {
+  /* TRUST_PROXY_HOPS: how many proxies of ours stand in front of the app
+     (default 1, the nginx of docs/DEPLOY.md). Each appends one address, so the
+     guest's is that many from the end; anything before it the guest can write
+     themselves. This only holds if the app cannot be reached except through
+     them: bind it to 127.0.0.1 (docs/DEPLOY.md). */
+  const raw = Number(process.env.TRUST_PROXY_HOPS ?? 1);
+  const trusted = Number.isInteger(raw) && raw >= 1 ? raw : 1;
   const hops = (req.headers.get("x-forwarded-for") ?? "").split(",").map((h) => h.trim()).filter(Boolean);
-  return hops.at(-1) || req.headers.get("x-real-ip")?.trim() || "local";
+  return hops.at(-trusted) || req.headers.get("x-real-ip")?.trim() || "local";
 }
 
 /** Parses a JSON body with a zod schema; null when it does not fit. */

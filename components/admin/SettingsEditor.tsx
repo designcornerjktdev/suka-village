@@ -10,7 +10,7 @@ import { useBookings, useSettings } from "@/lib/booking/hooks";
 import { saveSettings } from "@/lib/booking/api";
 import { METHODS } from "@/lib/booking/payments";
 import { effectiveStatus } from "@/lib/booking/occupancy";
-import { DEFAULT_TEMPLATES, TEMPLATE_LABELS, VARIABLES } from "@/lib/booking/notifications";
+import { DEFAULT_TEMPLATES, TEMPLATE_CHOICES, TEMPLATE_LABELS, VARIABLES } from "@/lib/booking/notifications";
 import type { PaymentGroup, Settings, TemplateId } from "@/lib/booking/types";
 
 /**
@@ -188,7 +188,7 @@ function NotifyTab({ draft, update }: TabProps) {
 
       <Card title="Isi email">
         <div className="ad-toolbar">
-          <Select ariaLabel="Pesan" value={template} onChange={setTemplate} options={(Object.keys(TEMPLATE_LABELS) as TemplateId[]).map((k) => ({ value: k, label: TEMPLATE_LABELS[k] }))} />
+          <Select ariaLabel="Pesan" value={template} onChange={setTemplate} options={TEMPLATE_CHOICES.map((k) => ({ value: k, label: TEMPLATE_LABELS[k] }))} />
           <div className="ad-segmented ad-segmented--sm" role="radiogroup" aria-label="Bahasa">
             {(["id", "en"] as Locale[]).map((l) => (
               <label key={l} data-checked={lang === l ? "true" : undefined}>

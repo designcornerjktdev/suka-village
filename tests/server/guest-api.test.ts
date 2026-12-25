@@ -13,6 +13,7 @@ import { POST as createBooking } from "@/app/api/bookings/route";
 import { GET as getBooking } from "@/app/api/bookings/[code]/route";
 import { POST as lookup } from "@/app/api/bookings/lookup/route";
 import { POST as cancel } from "@/app/api/bookings/[code]/cancel/route";
+import { GET as invoice } from "@/app/api/bookings/[code]/invoice/route";
 import { resetDb } from "../setup";
 
 let ip = 0;
@@ -147,6 +148,13 @@ describe("POST /api/bookings", () => {
     expect(await verifyAccess(r.booking.code, r.token)).toBe(true);
   });
 
+  it("three bookings an hour per guest email, whatever the address", async () => {
+    for (let i = 0; i < 3; i++) await createBooking(req("/api/bookings", booking({ units: ["singleCabin"], guest: { name: "Ana", email: "spam@example.com", phone: `08120000000${i}` } })));
+    const res = await createBooking(req("/api/bookings", booking({ guest: { name: "Ana", email: "SPAM@example.com", phone: "081200000009" } })));
+    expect(res.status).toBe(429);
+    expect(await res.json()).toEqual({ ok: false, error: "too_many" });
+  });
+
   it("ignores source and paid sent by a guest", async () => {
     const res = await createBooking(req("/api/bookings", booking({ source: "admin", paid: true })));
     const body = await res.json();
@@ -230,6 +238,20 @@ describe("POST /api/bookings/:code/cancel", () => {
     await markPaidByGateway(r.booking.code, "g", new Date());
     const res = await cancel(req(`/api/bookings/${r.booking.code}/cancel?t=${r.token}`, {}), ctx({ code: r.booking.code }));
     expect(res.status).toBe(409);
+  });
+
+  it("invoice: a PDF for a paid booking with its token; 404 unpaid, or without the token", async () => {
+    const r = await accepted();
+    const url = (t?: string) => req(`/api/bookings/${r.booking.code}/invoice${t ? `?t=${t}` : ""}`);
+    expect((await invoice(url(r.token), ctx({ code: r.booking.code }))).status).toBe(404);
+    await markPaidByGateway(r.booking.code, "g", new Date());
+    const res = await invoice(url(r.token), ctx({ code: r.booking.code }));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("application/pdf");
+    expect(res.headers.get("content-disposition")).toContain(`Invoice-${r.booking.code}.pdf`);
+    expect(new TextDecoder().decode((await res.arrayBuffer()).slice(0, 5))).toBe("%PDF-");
+    expect((await invoice(url(), ctx({ code: r.booking.code }))).status).toBe(404);
+    expect((await invoice(url("salah"), ctx({ code: r.booking.code }))).status).toBe(404);
   });
 
   it("without the token → 404", async () => {

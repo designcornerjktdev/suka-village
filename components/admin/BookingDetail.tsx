@@ -8,12 +8,12 @@ import StorePhoto from "../StorePhoto";
 import Decision from "./Decision";
 import MessagePreview from "../booking/MessagePreview";
 import { Card, ConfirmDelete, Dialog, Empty, PageHeader, Select, Sheet, SheetFooter, StatusPill, toast } from "./ui";
-import { useBooking, useBookings, useRooms, useSettings } from "@/lib/booking/hooks";
+import { useBooking, useBookings, useNow, useRooms, useSettings } from "@/lib/booking/hooks";
 import { clashesOf } from "@/lib/booking/occupancy";
 import { cancelBooking, DELETABLE, deleteBooking, markPaidManually, resendNotification, saveInternalNote, setBookingStatus, updateBooking } from "@/lib/booking/api";
 import { fmtDate, fmtDateTime, formatPhone, idr, isValidEmail, normalizePhone, todayISO } from "@/lib/booking/format";
-import { methodInfo } from "@/lib/booking/payments";
-import { TEMPLATE_LABELS } from "@/lib/booking/notifications";
+import { isCheckoutLink, methodInfo } from "@/lib/booking/payments";
+import { TEMPLATE_CHOICES, TEMPLATE_LABELS } from "@/lib/booking/notifications";
 import type { Booking, TemplateId } from "@/lib/booking/types";
 
 /**
@@ -55,6 +55,7 @@ function Detail({ booking: b }: { booking: Booking }) {
   const settings = useSettings();
   const rooms = useRooms();
   const clash = clashesOf(b, useBookings());
+  const now = useNow(60_000);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState(b.internalNote ?? "");
   const [paidOpen, setPaidOpen] = useState(false);
@@ -303,7 +304,7 @@ function Detail({ booking: b }: { booking: Booking }) {
             <div className="ad-resend">
               <div className="sv-input">
                 <label htmlFor="tpl">Kirim ulang email</label>
-                <Select id="tpl" value={template} onChange={setTemplate} options={(Object.keys(TEMPLATE_LABELS) as TemplateId[]).map((k) => ({ value: k, label: TEMPLATE_LABELS[k] }))} />
+                <Select id="tpl" value={template} onChange={setTemplate} options={(b.status === "paid" ? [...TEMPLATE_CHOICES, "payment_received" as const] : TEMPLATE_CHOICES).map((k) => ({ value: k, label: TEMPLATE_LABELS[k] }))} />
               </div>
               <button type="button" className="ad-btn ad-btn--ghost" disabled={!!busy || !b.guest.email} onClick={() => run("em", () => resendNotification(b.code, template), "Email dikirim ulang (simulasi)")}>
                 <Send size={14} strokeWidth={1.6} aria-hidden="true" />
@@ -419,6 +420,15 @@ function Detail({ booking: b }: { booking: Booking }) {
           Untuk pembayaran di luar payment gateway, misalnya transfer langsung atau tunai. Karena Anda sendiri yang memeriksa
           uangnya, pesanan langsung terkonfirmasi dan email konfirmasi dikirim ke tamu.
         </p>
+        {isCheckoutLink(b.payment.reference) && Date.parse(b.payment.expiresAt) > now ? (
+          <p className="ad-note ad-note--warn">
+            <span>
+              Link pembayaran DOKU untuk pesanan ini masih aktif sampai <strong className="tnum">{fmtDateTime(b.payment.expiresAt, "id")}</strong> dan
+              tidak bisa ditutup dari sini. Pastikan tamu tidak membayar lagi lewat link itu. Kalau tetap terjadi, sistem mencatatnya sebagai
+              pembayaran ganda dan memberi tahu admin untuk refund.
+            </span>
+          </p>
+        ) : null}
         <div className="sv-input">
           <label htmlFor="pref">Keterangan (opsional)</label>
           <input id="pref" value={paidRef} onChange={(e) => setPaidRef(e.target.value)} placeholder="Misal: transfer BCA a.n. Rina, 12 Okt" />

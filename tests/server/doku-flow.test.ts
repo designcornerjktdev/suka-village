@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/server/db";
 import { seedDatabase } from "@/lib/server/seed-db";
-import { findBooking } from "@/lib/server/bookings";
+import { findBooking, markPaidManually } from "@/lib/server/bookings";
 import { POST as dokuToken } from "@/app/authorization/v1/access-token/b2b/route";
 import { POST as notify } from "@/app/api/webhooks/doku/[[...rest]]/route";
 import { POST as createBooking } from "@/app/api/bookings/route";
@@ -155,6 +155,33 @@ describe("payment notification", () => {
     expect(row.status).toBe("expired");
     expect(row.refundOwed).toBe(true);
     expect(row.events.map((e) => e.event)).toContain("Pembayaran masuk setelah pesanan berakhir, perlu refund");
+  });
+
+  it("paid by hand, then on the DOKU charge too: refund flagged, admins emailed once", async () => {
+    await createAdmin(db, { email: "owner@sukavillage.com", username: "owner", displayName: "Owner", password: "kata-sandi-panjang" });
+    const r = await book();
+    await markPaidManually(r.booking.code, "Transfer BCA", "admin-1");
+    const sent: { subject: string }[] = [];
+    setAdminAlertTransport({ sendMail: async (m: { subject: string }) => void sent.push(m) } as never);
+    try {
+      expect((await dokuNotifies(vaPaid(r.booking))).status).toBe(200);
+      await dokuNotifies(vaPaid(r.booking));
+    } finally {
+      setAdminAlertTransport(null);
+    }
+    const row = await db.booking.findUniqueOrThrow({ where: { code: r.booking.code }, include: { events: true } });
+    expect(row.status).toBe("confirmed");
+    expect(row.refundOwed).toBe(true);
+    expect(row.events.filter((e) => e.event.startsWith("Pembayaran ganda"))).toHaveLength(1);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].subject).toContain("pembayaran ganda");
+  });
+
+  it("the same payment notified twice is not a double payment", async () => {
+    const r = await book();
+    await dokuNotifies(vaPaid(r.booking));
+    await dokuNotifies(vaPaid(r.booking));
+    expect((await db.booking.findUniqueOrThrow({ where: { code: r.booking.code } })).refundOwed).toBe(false);
   });
 
   it("paid after expiry: every admin is emailed, once, and the history says so (review I4)", async () => {

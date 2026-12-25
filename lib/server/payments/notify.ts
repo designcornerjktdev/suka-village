@@ -183,6 +183,9 @@ async function settle(trxId: string | undefined, amount: string | undefined, eve
   /* Kept for the audit trail; the status change below is itself idempotent. */
   await db.webhookEvent.upsert({ where: { id: eventId }, create: { id: eventId }, update: {} });
 
+  /* Already paid another way: this money is owed back. */
+  if (trxId && (await secondPayment(code, trxId, now))) return null;
+
   /* Settle lapsed holds first and on their own: inside the paid transition a
      refused change rolls back, and would leave a lapsed hold looking pending. */
   await runTx((tx) => expireLapsed(tx, now));
@@ -213,29 +216,65 @@ async function settle(trxId: string | undefined, amount: string | undefined, eve
       ]);
       /* Nothing in the admin screens shows an owed refund by itself: tell
          every admin now (once: refundOwed guards this branch). */
-      const rupiah = `Rp ${payment.amount.toLocaleString("id-ID")}`;
-      const mail = adminAlertEmail({
-        origin: siteOrigin(),
-        status: "Perlu refund",
-        tone: "clay",
-        subject: `Perlu refund: pembayaran masuk setelah pesanan ${code} berakhir`,
-        message: [
-          `Pesanan ${code} sudah berakhir (${b.status}), tetapi DOKU melaporkan pembayaran ${rupiah} untuknya.`,
-          "",
-          "Kamar tidak lagi ditahan untuk tamu ini. Mohon hubungi tamu untuk meminta nomor rekening, lalu transfer refund secara manual.",
-        ].join("\n"),
-        rows: [
-          ["Kode pesanan", code],
-          ["Tamu", b.guestName],
-          ["Email", b.guestEmail || "-"],
-          ["Telepon", b.guestPhone],
-          ["Total dikembalikan", rupiah],
-        ],
-        action: { href: `${siteOrigin()}/admin/bookings/${code}`, label: "Buka pesanan" },
-      });
-      const reached = await sendAdminAlert(mail.subject, mail.text, mail.html);
-      if (reached) await db.bookingEvent.create({ data: { bookingCode: code, by: "system", event: "Admin diberi tahu lewat email: perlu refund", at: now } });
+      await alertRefund(code, b, payment.amount, `Perlu refund: pembayaran masuk setelah pesanan ${code} berakhir`, [
+        `Pesanan ${code} sudah berakhir (${b.status}), tetapi DOKU melaporkan pembayaran Rp ${payment.amount.toLocaleString("id-ID")} untuknya.`,
+        "",
+        "Kamar tidak lagi ditahan untuk tamu ini. Mohon hubungi tamu untuk meminta nomor rekening, lalu transfer refund secara manual.",
+      ], now);
     }
   }
   return null;
+}
+
+type BookingRow = { status: string; guestName: string; guestEmail: string; guestPhone: string };
+
+/** Emails every admin that money must go back to a guest, and notes it in the history once someone was reached. */
+async function alertRefund(code: string, b: BookingRow, amount: number, subject: string, message: string[], now: Date) {
+  const rupiah = `Rp ${amount.toLocaleString("id-ID")}`;
+  const mail = adminAlertEmail({
+    origin: siteOrigin(),
+    status: "Perlu refund",
+    tone: "clay",
+    subject,
+    message: message.join("\n"),
+    rows: [
+      ["Kode pesanan", code],
+      ["Tamu", b.guestName],
+      ["Email", b.guestEmail || "-"],
+      ["Telepon", b.guestPhone],
+      ["Total dikembalikan", rupiah],
+    ],
+    action: { href: `${siteOrigin()}/admin/bookings/${code}`, label: "Buka pesanan" },
+  });
+  const reached = await sendAdminAlert(mail.subject, mail.text, mail.html);
+  if (reached) await db.bookingEvent.create({ data: { bookingCode: code, by: "system", event: "Admin diberi tahu lewat email: perlu refund", at: now } });
+}
+
+/**
+ * A second payment for a booking that is already paid: by hand ("Sudah
+ * dibayar manual" while a DOKU link was still open) or on another of its
+ * charges (the guest changed method and paid both). Kept as owed back, and
+ * every admin is told, once per charge. A repeat of the payment that settled
+ * the booking (same trxId) is not a second payment.
+ */
+async function secondPayment(code: string, trxId: string, now: Date): Promise<boolean> {
+  const payment = await db.payment.findUniqueOrThrow({ where: { bookingCode: code } });
+  if (payment.status !== "paid" || (payment.method !== "manual" && payment.gatewayId === trxId)) return false;
+  try {
+    await db.webhookEvent.create({ data: { id: `double:${trxId}` } });
+  } catch {
+    return true; /* Already handled: the same notification again. */
+  }
+  const b = await db.booking.findUniqueOrThrow({ where: { code } });
+  const how = payment.method === "manual" ? "sudah ditandai dibayar manual" : "sudah lunas lewat tagihan lain";
+  await db.$transaction([
+    db.booking.update({ where: { code }, data: { refundOwed: true } }),
+    db.bookingEvent.create({ data: { bookingCode: code, by: "gateway", event: `Pembayaran ganda lewat DOKU (${trxId}): pesanan ${how}, perlu refund`, at: now } }),
+  ]);
+  await alertRefund(code, b, payment.amount, `Perlu refund: pembayaran ganda untuk pesanan ${code}`, [
+    `Pesanan ${code} ${how}, tetapi DOKU melaporkan pembayaran lagi sebesar Rp ${payment.amount.toLocaleString("id-ID")}.`,
+    "",
+    "Tamu membayar dua kali. Mohon hubungi tamu untuk meminta nomor rekening, lalu transfer refund untuk salah satu pembayaran secara manual.",
+  ], now);
+  return true;
 }

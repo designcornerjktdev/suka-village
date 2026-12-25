@@ -34,8 +34,12 @@ const input = (over: Partial<CreateInput> = {}): CreateInput => ({
   ...over,
 });
 
+/* A different guest each time: one guest may only have two requests waiting. */
+let guestNo = 0;
 async function requested(over: Partial<CreateInput> = {}) {
-  const r = await createBooking(input(over), { now: NOW });
+  guestNo++;
+  const guest = { name: `Tamu ${guestNo}`, email: `tamu${guestNo}@example.com`, phone: `0812000${String(guestNo).padStart(5, "0")}` };
+  const r = await createBooking(input({ guest, ...over }), { now: NOW });
   if (!r.ok) throw new Error(`setup: ${r.error}`);
   return r.booking.code;
 }
@@ -113,6 +117,13 @@ describe("request", () => {
     expect(await runTx((tx) => expireLapsed(tx, new Date(NOW.getTime() + 23 * 3600_000)))).toEqual([]);
     expect(await runTx((tx) => expireLapsed(tx, new Date(NOW.getTime() + 24 * 3600_000)))).toEqual([code]);
     expect((await db.booking.findUniqueOrThrow({ where: { code } })).status).toBe("expired");
+  });
+
+  it("a request whose arrival day has passed cannot be accepted", async () => {
+    const code = await requested();
+    /* Isolate the date rule from the 24-hour lapse. */
+    await db.payment.update({ where: { bookingCode: code }, data: { expiresAt: new Date("2027-04-01T00:00:00Z") } });
+    expect(await approve(code, ADMIN, new Date("2027-03-11T03:00:00Z"))).toEqual({ ok: false, error: "invalid" });
   });
 
   it("the guest may cancel a request", async () => {

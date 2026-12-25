@@ -143,6 +143,8 @@ type Copy = {
     pick: string;
     guests: string;
     guestUnit: string;
+    /** One guest ("guest"); the same as guestUnit where the language has no plural. */
+    guestUnitOne: string;
     nights: string;
     night: string;
     cta: string;
@@ -205,6 +207,7 @@ type Copy = {
     groupHints: Record<"qris" | "va" | "ewallet" | "card", string>;
     breakdown: string;
     nightsN: string;
+    nightsOne: string;
     subtotal: string;
     promo: string;
     promoPh: string;
@@ -227,6 +230,7 @@ type Copy = {
     edit: string;
     errUnavailable: string;
     errGeneric: string;
+    errTooMany: string;
     help: string;
     findBooking: string;
   };
@@ -281,6 +285,7 @@ type Copy = {
     keep: string;
     paidTitle: string;
     paidLead: string;
+    invoice: string;
     stayingTitle: string;
     completedTitle: string;
     sentTo: string;
@@ -568,6 +573,7 @@ const id: Copy = {
     pick: "Pilih tanggal",
     guests: "Tamu",
     guestUnit: "orang",
+    guestUnitOne: "orang",
     nights: "malam",
     night: "malam",
     cta: "Cek ketersediaan",
@@ -633,6 +639,7 @@ const id: Copy = {
     },
     breakdown: "Rincian harga",
     nightsN: "{n} malam",
+    nightsOne: "{n} malam",
     subtotal: "Subtotal",
     promo: "Kode promo",
     promoPh: "Masukkan kode",
@@ -663,6 +670,7 @@ const id: Copy = {
     edit: "Ubah",
     errUnavailable: "Maaf, {rooms} baru saja terisi untuk tanggal ini. Pilih kamar atau tanggal lain.",
     errGeneric: "Pesanan belum bisa dibuat. Coba lagi sebentar, atau hubungi kami lewat WhatsApp.",
+    errTooMany: "Anda sudah punya pesanan yang sedang kami periksa. Tunggu jawaban kami lewat email, atau hubungi kami lewat WhatsApp untuk mengubahnya.",
     help: "Butuh bantuan? Hubungi kami",
     findBooking: "Sudah pesan? Cek pesanan",
   },
@@ -724,10 +732,11 @@ const id: Copy = {
     cancelYes: "Ya, batalkan",
     keep: "Tidak jadi",
     paidTitle: "Pembayaran *diterima*",
-    paidLead: "Terima kasih, {name}. Sampai jumpa di Suka Village.",
+    paidLead: "Pembayaran {total} sudah kami terima. Terima kasih, {name}, sampai jumpa di Suka Village.",
+    invoice: "Unduh invoice",
     stayingTitle: "Selamat *menginap*",
     completedTitle: "Terima kasih sudah *menginap*",
-    sentTo: "Email konfirmasi sudah dikirim ke",
+    sentTo: "Bukti pembayaran dan invoice sudah dikirim ke",
     viewMessages: "Lihat isi email",
     addCalendar: "Tambahkan ke kalender",
     directions: "Petunjuk arah",
@@ -1014,6 +1023,7 @@ const en: Copy = {
     pick: "Add date",
     guests: "Guests",
     guestUnit: "guests",
+    guestUnitOne: "guest",
     nights: "nights",
     night: "night",
     cta: "Check availability",
@@ -1079,6 +1089,7 @@ const en: Copy = {
     },
     breakdown: "Price breakdown",
     nightsN: "{n} nights",
+    nightsOne: "{n} night",
     subtotal: "Subtotal",
     promo: "Promo code",
     promoPh: "Enter code",
@@ -1109,6 +1120,7 @@ const en: Copy = {
     edit: "Change",
     errUnavailable: "Sorry, {rooms} has just been taken for these dates. Please choose another room or dates.",
     errGeneric: "The booking could not be created. Try again in a moment, or reach us on WhatsApp.",
+    errTooMany: "You already have a booking we are reviewing. Please wait for our email, or reach us on WhatsApp to change it.",
     help: "Need help? Contact us",
     findBooking: "Already booked? Find your booking",
   },
@@ -1170,10 +1182,11 @@ const en: Copy = {
     cancelYes: "Yes, cancel",
     keep: "Keep it",
     paidTitle: "Payment *received*",
-    paidLead: "Thank you, {name}. See you at Suka Village.",
+    paidLead: "We have received your payment of {total}. Thank you, {name}, see you at Suka Village.",
+    invoice: "Download invoice",
     stayingTitle: "Enjoy your *stay*",
     completedTitle: "Thank you for *staying*",
-    sentTo: "Your confirmation email has been sent to",
+    sentTo: "Your payment receipt and invoice have been sent to",
     viewMessages: "See the email",
     addCalendar: "Add to calendar",
     directions: "Directions",
@@ -1229,3 +1242,9 @@ export function getDict(locale: Locale) {
 export function fill(template: string, values: Record<string, string | number>) {
   return template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? `{${key}}`));
 }
+
+/** "1 night" / "3 nights" (Indonesian has one form). */
+export const nightsText = (t: Copy, n: number) => fill(n === 1 ? t.checkout.nightsOne : t.checkout.nightsN, { n });
+
+/** "1 guest" / "4 guests". */
+export const guestsText = (t: Copy, n: number) => `${n} ${n === 1 ? t.bar.guestUnitOne : t.bar.guestUnit}`;

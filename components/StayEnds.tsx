@@ -2,7 +2,7 @@
 
 import type { DateRange } from "react-day-picker";
 import { RotateCcw } from "lucide-react";
-import { fill, getDict } from "@/content/dict";
+import { fill, getDict, nightsText } from "@/content/dict";
 import type { Locale } from "@/content/i18n";
 import { nightsBetween } from "./dates";
 
@@ -47,7 +47,7 @@ export default function StayEnds({
   let tone: "warn" | "stop" | undefined;
   if (choosingOut) status = a.pickOut;
   else if (nights) {
-    const n = fill(t.checkout.nightsN, { n: nights });
+    const n = nightsText(t, nights);
     let more = "";
     if (rooms) {
       if (rooms.free === 0) {

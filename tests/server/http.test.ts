@@ -15,4 +15,13 @@ describe("clientIp (review I3)", () => {
     expect(clientIp(req({ "x-real-ip": "198.51.100.4" }))).toBe("198.51.100.4");
     expect(clientIp(req({}))).toBe("local");
   });
+
+  it("TRUST_PROXY_HOPS: two proxies of ours, the guest is two from the end", () => {
+    process.env.TRUST_PROXY_HOPS = "2";
+    try {
+      expect(clientIp(req({ "x-forwarded-for": "6.6.6.6, 203.0.113.9, 10.0.0.2" }))).toBe("203.0.113.9");
+    } finally {
+      delete process.env.TRUST_PROXY_HOPS;
+    }
+  });
 });

@@ -2,22 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import {
-  ArrowUpRight,
-  CalendarPlus,
-  Check,
-  Clock,
-  Copy,
-  CreditCard,
-  Hourglass,
-  LoaderCircle,
-  Mail,
-  MapPin,
-  MessageCircle,
-  RotateCcw,
-} from "lucide-react";
+import { ArrowUpRight, CalendarPlus, Check, Clock, Copy, CreditCard, FileDown, Hourglass, LoaderCircle, Mail, MapPin, MessageCircle, RotateCcw } from "lucide-react";
 import { place, waHref } from "@/content/site";
-import { fill, getDict } from "@/content/dict";
+import { fill, getDict, guestsText, nightsText } from "@/content/dict";
+import { tokenQuery } from "@/lib/booking/client";
 import { localePath, type Locale } from "@/content/i18n";
 import Emph from "../Emph";
 import StorePhoto from "../StorePhoto";
@@ -189,7 +177,7 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
         : waiting
         ? fill(o.waitLead, { name: firstName, email: booking.guest.email })
         : accepted
-          ? fill(o.paidLead, { name: firstName })
+          ? fill(o.paidLead, { name: firstName, total: idr(booking.payment.amount) })
           : rejected
             ? fill(o.rejectedLead, { name: firstName })
             : status === "expired"
@@ -488,6 +476,13 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
                   <CalendarPlus size={16} strokeWidth={1.6} aria-hidden="true" />
                   <span>{o.addCalendar}</span>
                 </button>
+                {booking.payment.status === "paid" ? (
+                  /* The token lives in this browser, so the address is made on the tap, not while rendering. */
+                  <button type="button" className="sv-btn sv-btn--ghost" onClick={() => downloadInvoice(booking.code)}>
+                    <FileDown size={16} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{o.invoice}</span>
+                  </button>
+                ) : null}
                 <a className="sv-btn sv-btn--ghost" href={place.mapHref} target="_blank" rel="noopener noreferrer">
                   <MapPin size={16} strokeWidth={1.6} aria-hidden="true" />
                   <span>{o.directions}</span>
@@ -555,13 +550,13 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
               <dt>{o.stay}</dt>
               <dd>
                 {fmtDate(booking.checkIn, locale, "day")} → {fmtDate(booking.checkOut, locale, "day")}
-                <small className="tnum">{fill(c.nightsN, { n: booking.quote.nights })}</small>
+                <small className="tnum">{nightsText(t, booking.quote.nights)}</small>
               </dd>
             </div>
             <div>
               <dt>{o.guests}</dt>
               <dd className="tnum">
-                {booking.guests} {t.bar.guestUnit}
+                {guestsText(t, booking.guests)}
               </dd>
             </div>
             <div>
@@ -576,7 +571,8 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
               <dt>{o.method}</dt>
               <dd>
                 <span className="sv-order-method">
-                  {method.logos.length ? <MethodMark method={method} size="sm" label={method.label} /> : null}
+                  {/* The name is written next to the logo, so the logo says nothing to screen readers. */}
+                  {method.logos.length ? <span aria-hidden="true"><MethodMark method={method} size="sm" label="" /></span> : null}
                   <span>{method.id === "card" ? c.groups.card : method.label}</span>
                 </span>
                 {booking.payment.paidAt ? (
@@ -593,7 +589,7 @@ function Order({ booking, status, locale, now }: { booking: Booking; status: Boo
                 <li key={line.unit}>
                   <span>
                     {rooms.find((r) => r.unit === line.unit)?.name ?? line.unit}
-                    <small className="tnum">{fill(c.nightsN, { n: line.nights.length })}</small>
+                    <small className="tnum">{nightsText(t, line.nights.length)}</small>
                   </span>
                   <span className="tnum">{idr(line.subtotal)}</span>
                 </li>
@@ -691,4 +687,12 @@ function downloadIcs(b: Booking, rooms: string) {
   a.download = `suka-village-${b.code}.ics`;
   a.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** Downloads the paid invoice (a file, not a page: a plain link click, made on the tap because the token lives in this browser). */
+function downloadInvoice(code: string) {
+  const a = document.createElement("a");
+  a.href = `/api/bookings/${encodeURIComponent(code)}/invoice${tokenQuery(code)}`;
+  a.download = "";
+  a.click();
 }

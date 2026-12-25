@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import type { DateRange } from "react-day-picker";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check, Info, LoaderCircle, Minus, Plus, TicketPercent, Users, X } from "lucide-react";
 import { photos, waHref } from "@/content/site";
-import { fill, getDict } from "@/content/dict";
+import { fill, getDict, guestsText, nightsText } from "@/content/dict";
 import { localePath, type Locale } from "@/content/i18n";
 import { checkPromo, createBooking } from "@/lib/booking/api";
 import { useOccupancy, usePromo, useRates, useRoomName, useRooms, useSellableRooms, useSettings } from "@/lib/booking/hooks";
@@ -197,6 +197,8 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
       setError(fill(c.errUnavailable, { rooms: names }));
       setStep(1);
       scrollTop();
+    } else if (res.error === "too_many") {
+      setError(c.errTooMany);
     } else if (res.error === "promo") {
       setPromoCode(null);
       setPromoMsg(c.promoErr[res.promoError ?? "not_found"]);
@@ -256,7 +258,7 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
             <li key={line.unit}>
               <span>
                 {name}
-                <small className="tnum">{fill(c.nightsN, { n: line.nights.length })}</small>
+                <small className="tnum">{nightsText(t, line.nights.length)}</small>
               </span>
               <span className="tnum">{idr(line.subtotal)}</span>
             </li>
@@ -394,7 +396,7 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
                         <>
                           <strong>{idr(subtotal)}</strong>
                           <small>
-                            {fill(c.nightsN, { n: nightsCount })} · {c.taxIncluded.toLowerCase()}
+                            {nightsText(t, nightsCount)} · {c.taxIncluded.toLowerCase()}
                           </small>
                         </>
                       ) : (
@@ -651,7 +653,7 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
                     <>
                       {fmtDate(checkIn!, locale, "short")} → {fmtDate(checkOut!, locale, "short")}
                       <small className="tnum">
-                        {fill(c.nightsN, { n: nightsCount })} · {guests} {t.bar.guestUnit}
+                        {nightsText(t, nightsCount)} · {guestsText(t, guests)}
                       </small>
                     </>
                   ) : (
@@ -712,7 +714,7 @@ export default function BookingFlow({ locale }: { locale: Locale }) {
             <>
               <strong className="tnum">{idr(q.total)}</strong>
               <small className="tnum">
-                {fill(c.nightsN, { n: q.nights })} · {picked.length} {t.order.rooms.toLowerCase()}
+                {nightsText(t, q.nights)} · {picked.length} {t.order.rooms.toLowerCase()}
               </small>
             </>
           ) : (

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/server/db";
 import { seedDatabase } from "@/lib/server/seed-db";
-import { createBooking } from "@/lib/server/bookings";
+import { approve, createBooking, MAX_NIGHTS, PROMO_OVER_QUOTA } from "@/lib/server/bookings";
 import { claimNights } from "@/lib/server/nights";
 import { jakartaToday } from "@/lib/server/time";
 import { fromDay } from "@/lib/server/mappers";
@@ -130,6 +130,29 @@ describe("createBooking", () => {
     expect(a.events.map((e) => e.event)).toContain("Waktu pembayaran habis");
   });
 
+  it("one guest may have only two requests waiting (by email or by phone)", async () => {
+    expect((await create()).ok).toBe(true);
+    expect((await create({ units: ["familyCabin"] })).ok).toBe(true);
+    expect(await create({ units: ["singleCabin"] })).toEqual({ ok: false, error: "too_many" });
+    expect(await create({ units: ["singleCabin"], guest: { name: "Ana", email: "lain@example.com", phone: "0812-3456-7890" } })).toEqual({ ok: false, error: "too_many" });
+    expect((await create({ units: ["singleCabin"], guest: { name: "Budi", email: "budi@example.com", phone: "081299990000" } })).ok).toBe(true);
+  });
+
+  it("website dates: not in the past, not past a year ahead, at most 30 nights; the admin may record any", async () => {
+    expect(await create({ checkIn: "2027-02-28", checkOut: "2027-03-02" })).toEqual({ ok: false, error: "invalid" });
+    expect(await create({ checkIn: "2028-03-05", checkOut: "2028-03-07" })).toEqual({ ok: false, error: "invalid" });
+    expect(await create({ checkIn: "2027-03-10", checkOut: "2027-04-10" })).toEqual({ ok: false, error: "invalid" });
+    expect(MAX_NIGHTS).toBe(30);
+    expect((await create({ checkIn: "2027-03-01", checkOut: "2027-03-03" })).ok).toBe(true);
+    expect((await held({ checkIn: "2027-02-20", checkOut: "2027-02-22", units: ["familyCabin"] })).ok).toBe(true);
+  });
+
+  it("more guests than the rooms hold is refused", async () => {
+    await db.rate.update({ where: { unit: "mainVilla" }, data: { maxGuests: 4 } });
+    expect(await create({ guests: 5 })).toEqual({ ok: false, error: "invalid" });
+    expect((await create({ guests: 4 })).ok).toBe(true);
+  });
+
   it("min_nights", async () => {
     await db.rate.update({ where: { unit: "mainVilla" }, data: { minNights: 3 } });
     expect(await create()).toEqual({ ok: false, error: "min_nights", units: ["mainVilla"] });
@@ -184,15 +207,26 @@ describe("createBooking", () => {
       expect(await create({ promoCode: "HEMAT10" })).toEqual({ ok: false, error: "promo", promoError: "ended" });
     });
 
-    it("promo quota race", async () => {
+    it("promo quota race between bookings that hold nights", async () => {
       await promo({ quota: 1 });
       const [a, b] = await Promise.all([
-        create({ promoCode: "HEMAT10" }),
-        create({ promoCode: "HEMAT10", units: ["familyCabin"] }),
+        held({ promoCode: "HEMAT10" }),
+        held({ promoCode: "HEMAT10", units: ["familyCabin"] }),
       ]);
       const ok = [a, b].filter((r) => r.ok);
       expect(ok).toHaveLength(1);
       expect([a, b].filter((r) => !r.ok)).toEqual([{ ok: false, error: "promo", promoError: "used_up" }]);
+    });
+
+    it("requests do not use the quota up; accepting past it keeps the price and notes it for the admin", async () => {
+      await promo({ quota: 1 });
+      const a = await create({ promoCode: "HEMAT10" });
+      const b = await create({ promoCode: "HEMAT10", units: ["familyCabin"], guest: { name: "Budi", email: "budi@example.com", phone: "081299990000" } });
+      if (!a.ok || !b.ok) throw new Error("setup");
+      expect((await approve(a.booking.code, "admin-1", NOW)).ok).toBe(true);
+      const r = await approve(b.booking.code, "admin-1", NOW);
+      expect(r.ok && r.booking.quote.discount).toBeGreaterThan(0);
+      expect(r.ok && r.booking.history.map((h) => h.event).some((e) => e.startsWith(PROMO_OVER_QUOTA))).toBe(true);
     });
 
     it("a released booking gives its use back", async () => {
